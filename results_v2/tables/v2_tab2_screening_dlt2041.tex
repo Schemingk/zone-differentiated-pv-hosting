@@ -1,0 +1,25 @@
+\begin{table*}[!t]
+\centering
+\caption{Substation-level capacity grading under DL/T~2041--2025 (Clauses~6.3, 6.4, 8.5, and 8.6; $\cos\theta=0.95$, $\beta=0.80$, $\tau_{\max}=0.90$) compared against complementary one-time pre-connection feeder-zone voltage/loading screening at baseline PV penetration (worst hour over the 120-h representative horizon). Clause~8.7 checks local voltage separately during individual connection design.}
+\label{tab:v2_screening}
+\scriptsize
+\setlength{\tabcolsep}{3.8pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+Feeder (Base PV) & Scope / Zone & PV / Capacity (MW) & Max $U$ (p.u.) & Max Load (\%) & DL/T~2041--2025 Cl.~8.6 & Zone Grade & Assigned Policy \\
+\midrule
+IEEE 33-bus (4.95 MW) & Sub.\ agg.\ ($S_d=7.79$, $C_{d1}=2.84$) & $S_{\mathrm{con}}=4.95$ & 1.0941 & 35.5 (rev.) & \textbf{Green} ($S_{\mathrm{reg}}{=}0$) & -- & Thermal headroom only \\
+ & Sub.\ w/ filed $S_{\mathrm{reg}}=3.45$ & $C_{d2}=-0.61$ & 1.0941 & 35.5 (rev.) & \textbf{Yellow} (filed) & -- & Cl.~8.7 checks $U$ later \\
+ & Zone1 & 1.50 & 1.0329 & 50.9 & -- & \textbf{Green} & Firm Connection \\
+ & Zone2 & 2.00 & 1.0647 & 33.4 & -- & \textbf{Yellow} & Q(V) + DOE (+ Opt. BESS in C7) \\
+ & Zone3 & 1.45 & 1.0941 & 39.2 & -- & \textbf{Red} & Q(V) + DOE + BESS \\
+\midrule
+IEEE 69-bus (4.55 MW) & Sub.\ agg.\ ($S_d=7.33$, $C_{d1}=2.78$) & $S_{\mathrm{con}}=4.55$ & 1.0702 & 36.4 (rev.) & \textbf{Green} ($S_{\mathrm{reg}}{=}0$) & -- & Thermal headroom only \\
+ & Sub.\ w/ filed $S_{\mathrm{reg}}=3.65$ & $C_{d2}=-0.87$ & 1.0702 & 36.4 (rev.) & \textbf{Yellow} (filed) & -- & Cl.~8.7 checks $U$ later \\
+ & Zone1 & 1.65 & 1.0410 & 54.5 & -- & \textbf{Green} & Firm Connection \\
+ & Zone2 & 1.20 & 1.0629 & 19.8 & -- & \textbf{Yellow} & Q(V) + DOE (+ Opt. BESS in C7) \\
+ & Zone3 & 1.70 & 1.0702 & 40.8 & -- & \textbf{Red} & Q(V) + DOE + BESS \\
+\bottomrule
+\end{tabular}}
+\end{table*}

@@ -1,0 +1,21 @@
+\begin{table*}[!t]
+\centering
+\caption{Auditable 25-year discounted cash-flow and loss-inclusive Social NPV reconciliation on the adapted IEEE 33-bus feeder (all monetary values in M~CNY; WACC $=6\%$, annuity factor $A_{25}=12.7834$, degraded-revenue factor $A_{25}^{\mathrm{deg}}=12.2222$, Yr-12 BESS replacement PV factor $0.3479$, zero-PV baseline annual cost $F_0=14.644$~M~CNY/yr). Reconciliation closure $|\mathrm{SocNPV} - [A_{25}(F_0-F) + \Delta_{\mathrm{deg}} + \Delta_{\mathrm{wear}} + \Delta_{\mathrm{loss}}]| < 2.1\times 10^{-8}$~M~CNY across all cases.}
+\label{tab:v4_cashflow}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccccccccc@{}}
+\toprule
+Strategy & PV/BESS & Yr-12 & 25-yr & Yr-1 Rev. & 25-yr PV & Inv.\ & 25-yr Loss & \textbf{Soc.\ NPV} & $A_{25}(F_0{-}F)$ & Deg.\ & BESS & Loss & Closure \\
+ & Capex & Repl.\ PV & O\&M PV & (Bill+Exp) & Rev.\ (Deg) & NPV & Sav.\ PV & \textbf{(Audited)} & (QP Opt.) & Wedge & Wear PV & Diff.\ PV & Error \\
+\midrule
+Case 3 (Uniform DOE) & 23.21/0.00 & 0.00 & 4.45 & 4.68 & 57.15 & 29.49 & 1.39 & \textbf{30.89} & 33.62 & -2.62 & +0.00 & -0.11 & $1.3\times 10^{-8}$ \\
+\textbf{Case 3-Zone (Yel+Red DOE)} & 23.20/0.00 & 0.00 & 4.45 & 4.68 & 57.15 & 29.50 & 1.32 & \textbf{30.82} & 33.55 & -2.62 & +0.00 & -0.11 & $1.6\times 10^{-8}$ \\
+Case 4 (Uniform BESS) & 24.87/2.49 & 0.87 & 5.40 & 5.39 & 65.89 & 32.26 & 1.58 & \textbf{33.84} & 36.44 & -3.02 & +0.48 & -0.05 & $2.7\times 10^{-9}$ \\
+Case 5 (Red-Only BESS) & 23.91/1.37 & 0.48 & 4.93 & 5.00 & 61.06 & 30.38 & 1.68 & \textbf{32.06} & 34.68 & -2.80 & +0.26 & -0.08 & $4.9\times 10^{-9}$ \\
+\textbf{Case 7 (Yellow+Red BESS)} & 24.53/4.47 & 1.55 & 5.85 & 5.73 & 70.00 & 33.60 & 2.16 & \textbf{35.77} & 38.19 & -3.21 & +0.83 & -0.04 & $1.1\times 10^{-8}$ \\
+Case 6 (Unrestricted Opt) & 24.65/6.65 & 2.31 & 6.43 & 6.11 & 74.68 & 34.64 & 2.28 & \textbf{36.92} & 39.13 & -3.43 & +1.25 & -0.04 & $2.1\times 10^{-8}$ \\
+\bottomrule
+\end{tabular}}
+\end{table*}

@@ -1,0 +1,22 @@
+\begin{table*}[!t]
+\centering
+\caption{Extended chronological and distributional stress audits at the default buffer ($\Delta U_{\mathrm{buf}}=0.004$~p.u., 1,000 trajectories per scenario, live SOC tracking without artificial nightly resets in 72-h sequences). Closed-loop curtailment widens transparently when initial SOC is pre-charged or under heavy-tailed Student-$t$ ($\nu=4$) surges, while hierarchical reactive and DOE recourse maintains 0/1,000 observed violations ($95\%$ Clopper--Pearson upper bound $\le 0.37\%$).}
+\label{tab:v4_stoch_stress}
+\scriptsize
+\setlength{\tabcolsep}{3.1pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccccccc@{}}
+\toprule
+Stress Scenario ($S=1{,}000$) & Horizon & OL VVP [95\% CI] & OL Max $U$ & FB Viol. & FB Curt. & CL Viol.\ [95\% CI] & CL Max $U$ & Rec.\ BESS & CL Curt.\ [95\% CI] & Ratio \\
+ & (h) & (\%) & (p.u.) & (/1000) & (\%) & (/1000, \%) & (p.u.) & Full (\%) & (\%) & FB/CL \\
+\midrule
+72-h Sunny-Sunny-Sunny (Live SOC) & 72 & 86.3 [84.0, 88.4] & 1.0854 & 0/1k & 1.091 & 0/1k [$\le$0.37] & 1.0680 & 37.7 & 0.026 [0.020, 0.031] & 42.3$\times$ \\
+72-h Cloudy-Sunny-Sunny (Live SOC) & 72 & 74.8 [72.0, 77.5] & 1.0858 & 0/1k & 0.847 & 0/1k [$\le$0.37] & 1.0680 & 39.1 & 0.021 [0.015, 0.026] & 40.5$\times$ \\
+24-h Initial $\mathrm{SOC}_0$ = 10\% & 24 & 52.8 [49.7, 55.9] & 1.0863 & 0/1k & 1.016 & 0/1k [$\le$0.37] & 1.0680 & 37.8 & 0.012 [0.005, 0.017] & 84.6$\times$ \\
+24-h Initial $\mathrm{SOC}_0$ = 50\% & 24 & 78.0 [75.3, 80.5] & 1.0982 & 0/1k & 1.883 & 0/1k [$\le$0.37] & 1.0680 & 49.6 & 0.111 [0.081, 0.126] & 17.0$\times$ \\
+24-h Initial $\mathrm{SOC}_0$ = 70\% & 24 & 90.9 [88.9, 92.6] & 1.1056 & 0/1k & 2.639 & 0/1k [$\le$0.37] & 1.0680 & 67.1 & 0.255 [0.201, 0.278] & 10.3$\times$ \\
+24-h Heavy-Tailed Student-t ($\nu{=}4$) & 24 & 47.2 [44.1, 50.3] & 1.0964 & 0/1k & 1.170 & 0/1k [$\le$0.37] & 1.0680 & 38.2 & 0.131 [0.079, 0.158] & 8.9$\times$ \\
+24-h Neg. PV-Load Corr ($\rho{=}-0.30$) & 24 & 55.3 [52.2, 58.4] & 1.0864 & 0/1k & 1.393 & 0/1k [$\le$0.37] & 1.0680 & 38.3 & 0.026 [0.015, 0.034] & 52.9$\times$ \\
+\bottomrule
+\end{tabular}}
+\end{table*}

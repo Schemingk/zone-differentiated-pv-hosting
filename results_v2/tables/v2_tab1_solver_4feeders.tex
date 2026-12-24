@@ -1,0 +1,36 @@
+\begin{table*}[!t]
+\centering
+\caption{Matched-tolerance power-flow benchmark across four radial feeders (reference: raw sparse Newton--Raphson at $10^{-10}$~p.u.\ mismatch; Intel Xeon 2.30~GHz, Python~3.12, OpenBLAS).}
+\label{tab:v2_solver}
+\footnotesize
+\setlength{\tabcolsep}{5.0pt}
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+Test Feeder ($N_{\mathrm{bus}}, M$) & Method & Max $|\Delta U|$ (p.u.) & RMSE (p.u.) & Batch (ms) & Single $M{=}1$ (ms) & Ratio vs.\ Batched BFS \\
+\midrule
+IEEE 33-bus (33, 500) & LinDistFlow (K=0) & 0.0191 & 0.0016 & 0.67 & -- & 4.09$\times$ \\
+ & \textbf{LCLDF (K=3)} & $3.19\times 10^{-6}$ & $1.87\times 10^{-7}$ & 2.13 & 0.215 & 1.29$\times$ \\
+ & Batched Z-bus BFS (K=6) & $6.36\times 10^{-6}$ & $1.81\times 10^{-7}$ & 2.74 & 0.064 & 1.00$\times$ \\
+ & Looped Complex BFS & $1.10\times 10^{-8}$ & $1.14\times 10^{-9}$ & 192.79 & 0.365 & 0.01$\times$ \\
+ & Raw Sparse NR (1e-10) & Ref. & Ref. & 8199.08 & 16.398 & 0.00$\times$ \\
+\midrule
+IEEE 69-bus (69, 500) & LinDistFlow (K=0) & 0.0053 & $5.12\times 10^{-4}$ & 1.44 & -- & 4.36$\times$ \\
+ & \textbf{LCLDF (K=3)} & $7.79\times 10^{-7}$ & $5.67\times 10^{-8}$ & 5.24 & 0.213 & 1.20$\times$ \\
+ & Batched Z-bus BFS (K=6) & $9.48\times 10^{-8}$ & $2.70\times 10^{-9}$ & 6.29 & 0.094 & 1.00$\times$ \\
+ & Looped Complex BFS & $6.98\times 10^{-9}$ & $5.13\times 10^{-10}$ & 345.54 & 0.691 & 0.02$\times$ \\
+ & Raw Sparse NR (1e-10) & Ref. & Ref. & 8941.38 & 17.883 & 0.00$\times$ \\
+\midrule
+Kerber 115-bus (115, 200) & LinDistFlow (K=0) & $9.68\times 10^{-5}$ & $1.52\times 10^{-5}$ & 0.93 & -- & 3.34$\times$ \\
+ & \textbf{LCLDF (K=3)} & $7.73\times 10^{-11}$ & $5.11\times 10^{-12}$ & 3.23 & 0.257 & 0.97$\times$ \\
+ & Batched Z-bus BFS (K=6) & $7.73\times 10^{-11}$ & $2.72\times 10^{-12}$ & 3.12 & 0.109 & 1.00$\times$ \\
+ & Looped Complex BFS & $5.10\times 10^{-10}$ & $4.37\times 10^{-11}$ & 158.51 & 0.619 & 0.02$\times$ \\
+ & Raw Sparse NR (1e-10) & Ref. & Ref. & 3411.09 & 17.055 & 0.00$\times$ \\
+\midrule
+IEEE EU-LV 906-bus (906, 100) & LinDistFlow (K=0) & $3.87\times 10^{-4}$ & $2.05\times 10^{-4}$ & 14.54 & -- & 3.03$\times$ \\
+ & \textbf{LCLDF (K=3)} & $1.13\times 10^{-9}$ & $3.56\times 10^{-10}$ & 45.08 & 2.087 & 0.98$\times$ \\
+ & Batched Z-bus BFS (K=6) & $1.55\times 10^{-11}$ & $3.43\times 10^{-12}$ & 43.98 & 1.296 & 1.00$\times$ \\
+ & Looped Complex BFS & $1.54\times 10^{-9}$ & $2.86\times 10^{-10}$ & 764.03 & 7.866 & 0.06$\times$ \\
+ & Raw Sparse NR (1e-10) & Ref. & Ref. & 3032.00 & 30.320 & 0.01$\times$ \\
+\bottomrule
+\end{tabular}
+\end{table*}

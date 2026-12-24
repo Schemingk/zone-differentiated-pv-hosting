@@ -1,0 +1,39 @@
+\begin{table*}[!t]
+\centering
+\caption{Parametric sensitivity on the adapted IEEE 33-bus feeder across load growth, substation reverse factor $\beta$, screening thresholds, and $k=2\text{--}6$ $R$-matrix $k$-means clustering (contrasting raw clusters against spatially contiguous radial-tree repaired zones, with disconnected cluster counts, candidate PV bus grade/policy reassignments out of 13 buses, and nonlinear AC-PF verification).}
+\label{tab:v2_paramsweep}
+\scriptsize
+\renewcommand{\arraystretch}{0.87}
+\setlength{\tabcolsep}{3.6pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+Sensitivity Dimension & Setting & Disconn.\ / Reassign & PV (MW) & BESS (MWh) & Cost $F$ (M CNY/yr) & Soc.\ NPV (M CNY) & AC Max $U$ (p.u.) \\
+\midrule
+Load Growth (C7) & -10\% & -- & 7.53 & 5.20 & 10.355 & 34.23 & $\le 1.066$ \\
+ & +0\% & -- & 7.67 & 5.58 & 11.656 & 35.77 & $\le 1.066$ \\
+ & +10\% & -- & 7.80 & 5.84 & 12.981 & 37.00 & $\le 1.066$ \\
+ & +20\% & -- & 7.92 & 6.18 & 14.323 & 38.02 & $\le 1.066$ \\
+\midrule
+Substation Beta (C7) & $\beta=$0.60 & -- & 7.67 & 5.58 & 11.656 & 35.77 & $\le 1.066$ \\
+ & $\beta=$0.70 & -- & 7.67 & 5.58 & 11.656 & 35.77 & $\le 1.066$ \\
+ & $\beta=$0.80 (std) & -- & 7.67 & 5.58 & 11.656 & 35.77 & $\le 1.066$ \\
+ & $\beta=$1.00 (unlim.) & -- & 7.67 & 5.58 & 11.656 & 35.77 & $\le 1.066$ \\
+\midrule
+Threshold (k=4, C7) & Tight (1.040 / 65\% / 75\%) & -- & 7.67 & 5.58 & 11.656 & 35.77 & $\le 1.066$ \\
+ & Base  (1.050 / 70\% / 80\%) & -- & 7.62 & 4.73 & 11.713 & 34.99 & $\le 1.066$ \\
+ & Loose (1.060 / 75\% / 85\%) & -- & 7.62 & 4.73 & 11.713 & 34.99 & $\le 1.066$ \\
+\midrule
+K-Means C7 (Raw vs.\ Rep.) & $k=2$, Raw k-means & 1/2 disconn.; 5/13 (1 pol.) & 7.62 & 4.73 & -- & 34.99 & 1.0649 \\
+ & $k=2$, Contiguous-Repaired & 0/2 disconn.; 5/13 (4 pol.) & 7.45 & 2.05 & -- & 31.95 & 1.0641 \\
+ & $k=3$, Raw k-means & 1/3 disconn.; 2/13 (0 pol.) & 7.67 & 5.58 & -- & 35.77 & 1.0648 \\
+ & \textbf{$k=3$, Contiguous-Repaired} & 0/3 disconn.; 0/13 (0 pol.) & 7.67 & 5.58 & -- & 35.77 & 1.0648 \\
+ & $k=4$, Raw k-means & 1/4 disconn.; 1/13 (1 pol.) & 7.62 & 4.73 & -- & 34.99 & 1.0649 \\
+ & $k=4$, Contiguous-Repaired & 0/4 disconn.; 3/13 (3 pol.) & 7.55 & 2.93 & -- & 32.85 & 1.0644 \\
+ & $k=5$, Raw k-means & 2/5 disconn.; 0/13 (0 pol.) & 7.67 & 5.58 & -- & 35.77 & 1.0648 \\
+ & $k=5$, Contiguous-Repaired & 0/5 disconn.; 3/13 (3 pol.) & 7.55 & 2.93 & -- & 32.85 & 1.0644 \\
+ & $k=6$, Raw k-means & 2/6 disconn.; 0/13 (0 pol.) & 7.67 & 5.58 & -- & 35.77 & 1.0648 \\
+ & $k=6$, Contiguous-Repaired & 0/6 disconn.; 2/13 (2 pol.) & 7.59 & 3.62 & -- & 33.84 & 1.0649 \\
+\bottomrule
+\end{tabular}}
+\end{table*}

@@ -1,0 +1,26 @@
+\begin{table*}[!t]
+\centering
+\caption{Cross-feeder eleven-strategy techno-economic comparison on the adapted MATPOWER IEEE 69-bus feeder (120-h nonlinear AC-PF verified; zero-PV baseline losses $= 447.9$~MWh/yr; Case~3-Zone isolates Yellow+Red $Q$+DOE at zero BESS; $\Delta$Soc.\ NPV reports absolute gain over Case~3 and share of Case~6's $+3.99$~M~CNY gain).}
+\label{tab:v2_ieee69}
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccccccccc@{}}
+\toprule
+Strategy & PV & BESS & PV/BESS Capex & Cost $F$ & Inv.\ NPV & Soc.\ NPV & $\Delta$Soc.\ NPV & Loss & Max $U$ & Curt. & IRR & Solve \\
+ & (MW) & (MWh) & (M CNY) & (M CNY/yr) & (M CNY) & (M CNY) & vs.\ C3 (\% C6) & (MWh) & (p.u.) & (\%) & (\%) & (ms) \\
+\midrule
+Case 1 (Rigid) & 5.70 & 0.00 & 18.24/0.00 & 10.718 & 24.39 & 24.81 & -0.97 & 387.7 & 1.0653 & 0.00 & 18.40 & 3393 \\
+Case 2a-CatB (Default) & 6.06 & 0.00 & 19.41/0.00 & 10.847 & 23.23 & 23.36 & -2.43 & 430.5 & 1.0660 & 0.00 & 17.21 & -- \\
+Case 2a-Tuned (Auto-Ref) & 6.05 & 0.00 & 19.34/0.00 & 10.828 & 23.20 & 23.61 & -2.18 & 390.6 & 1.0660 & 0.00 & 17.23 & -- \\
+Case 2b (Coord Q) & 6.53 & 0.00 & 20.90/0.00 & 10.633 & 25.17 & 25.76 & -0.02 & 364.3 & 1.0653 & 0.00 & 17.27 & 6544 \\
+Case 3 (Uniform DOE) & 7.07 & 0.00 & 22.63/0.00 & 10.624 & 25.44 & 25.79 & 0.00 (ref.) & 398.7 & 1.0652 & 0.44 & 16.57 & 4325 \\
+\textbf{Case 3-Zone (Yel+Red DOE)} & 7.07 & 0.00 & 22.63/0.00 & 10.626 & 25.43 & 25.77 & -0.02 & 399.7 & 1.0652 & 0.48 & 16.57 & 4610 \\
+Case 4 (Uniform BESS) & 7.56 & 3.02 & 24.19/2.42 & 10.474 & 27.31 & 27.85 & +2.06 (51.7\%) & 370.9 & 1.0653 & 0.42 & 15.81 & 6655 \\
+\textbf{Case 5 (Red-Only BESS)} & 7.31 & 2.10 & 23.40/1.68 & 10.523 & 26.45 & 27.23 & +1.44 (36.1\%) & 337.2 & 1.0653 & 0.18 & 16.03 & 7110 \\
+Case 5-Local (Full Local) & 7.31 & 2.10 & 23.40/1.68 & 10.571 & 26.19 & 26.68 & +0.90 (22.5\%) & 377.3 & 1.0665 & 1.58 & 15.94 & -- \\
+\textbf{Case 7 (Yellow+Red BESS)} & 7.50 & 4.19 & 24.01/3.35 & 10.373 & 28.25 & 29.22 & +3.44 (86.1\%) & 310.3 & 1.0653 & 0.00 & 15.89 & 7032 \\
+\textbf{Case 6 (Unrestricted Opt)} & 7.51 & 5.19 & 24.04/4.15 & 10.336 & 28.78 & 29.78 & +3.99 (100.0\%) & 307.0 & 1.0653 & 0.00 & 15.81 & 8332 \\
+\bottomrule
+\end{tabular}}
+\end{table*}
