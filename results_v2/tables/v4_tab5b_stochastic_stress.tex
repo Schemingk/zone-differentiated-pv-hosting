@@ -1,22 +1,22 @@
 \begin{table*}[!t]
 \centering
-\caption{Extended chronological and distributional stress audits at the default buffer ($\Delta U_{\mathrm{buf}}=0.004$~p.u., 1,000 trajectories per scenario, live SOC tracking without artificial nightly resets in 72-h sequences). Closed-loop curtailment widens transparently when initial SOC is pre-charged or under heavy-tailed Student-$t$ ($\nu=4$) surges, while hierarchical reactive and DOE recourse maintains 0/1,000 observed violations ($95\%$ Clopper--Pearson upper bound $\le 0.37\%$).}
+\caption{Extended full-horizon chronological and distributional stress audits at $\Delta U_{\mathrm{buf}}=0.004$~p.u.\ (1,000 trajectories per scenario; nonlinear AC power flow verified across all 24~h or 72~h including nighttime/evening peak, with pre- and post-recourse inverter nameplate clamping $S\le S_{\mathrm{inv}}$). Under Student-$t$ ($\nu=4$), hardware inverter clipping above $1.10 C_j^{\mathrm{PV}}$ is logged separately from discretionary network curtailment. All curtailment CIs use the matched ratio-of-sums bootstrap, and ``Ratio FB/CL'' reports paired-trajectory bootstrap 95\% CIs. Across all seven rows, Mode~C records 0/1,000 undervoltage ($<0.93$~p.u.), thermal ($>100\%$), reverse-power ($>5.04$~MW), and inverter-$S$ violations.}
 \label{tab:v4_stoch_stress}
 \scriptsize
-\setlength{\tabcolsep}{3.1pt}
+\setlength{\tabcolsep}{2.5pt}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}lcccccccccc@{}}
+\begin{tabular}{@{}lccccccccccc@{}}
 \toprule
-Stress Scenario ($S=1{,}000$) & Horizon & OL VVP [95\% CI] & OL Max $U$ & FB Viol. & FB Curt. & CL Viol.\ [95\% CI] & CL Max $U$ & Rec.\ BESS & CL Curt.\ [95\% CI] & Ratio \\
- & (h) & (\%) & (p.u.) & (/1000) & (\%) & (/1000, \%) & (p.u.) & Full (\%) & (\%) & FB/CL \\
+Stress Scenario ($S=1{,}000$) & Horizon & HW Clip & OL VVP [95\% CI] & Cached-FB & Cached-FB & CL Viol.\ [95\% CI] & CL $U_{\min}/U_{\max}$ & Rec.\ Full & CL Curt.\ [95\% CI] & Paired FB/CL \\
+ & (h) & (traj, \%) & (\%) & Viol. & Curt.\ (\%) & (/1000, \%) & (p.u.) & Any/All (\%) & (\%) & Ratio [95\% CI] \\
 \midrule
-72-h Sunny-Sunny-Sunny (Live SOC) & 72 & 86.3 [84.0, 88.4] & 1.0854 & 0/1k & 1.091 & 0/1k [$\le$0.37] & 1.0680 & 37.7 & 0.026 [0.020, 0.031] & 42.3$\times$ \\
-72-h Cloudy-Sunny-Sunny (Live SOC) & 72 & 74.8 [72.0, 77.5] & 1.0858 & 0/1k & 0.847 & 0/1k [$\le$0.37] & 1.0680 & 39.1 & 0.021 [0.015, 0.026] & 40.5$\times$ \\
-24-h Initial $\mathrm{SOC}_0$ = 10\% & 24 & 52.8 [49.7, 55.9] & 1.0863 & 0/1k & 1.016 & 0/1k [$\le$0.37] & 1.0680 & 37.8 & 0.012 [0.005, 0.017] & 84.6$\times$ \\
-24-h Initial $\mathrm{SOC}_0$ = 50\% & 24 & 78.0 [75.3, 80.5] & 1.0982 & 0/1k & 1.883 & 0/1k [$\le$0.37] & 1.0680 & 49.6 & 0.111 [0.081, 0.126] & 17.0$\times$ \\
-24-h Initial $\mathrm{SOC}_0$ = 70\% & 24 & 90.9 [88.9, 92.6] & 1.1056 & 0/1k & 2.639 & 0/1k [$\le$0.37] & 1.0680 & 67.1 & 0.255 [0.201, 0.278] & 10.3$\times$ \\
-24-h Heavy-Tailed Student-t ($\nu{=}4$) & 24 & 47.2 [44.1, 50.3] & 1.0964 & 0/1k & 1.170 & 0/1k [$\le$0.37] & 1.0680 & 38.2 & 0.131 [0.079, 0.158] & 8.9$\times$ \\
-24-h Neg. PV-Load Corr ($\rho{=}-0.30$) & 24 & 55.3 [52.2, 58.4] & 1.0864 & 0/1k & 1.393 & 0/1k [$\le$0.37] & 1.0680 & 38.3 & 0.026 [0.015, 0.034] & 52.9$\times$ \\
+72-h Sunny-Sunny-Sunny (Live SOC) & 72 & 0 (0\%) & 87.7 [85.5, 89.7] & 0/1k & 1.076 & 0/1k [$\le$0.37] & 0.952/1.0680 & 43.6/31.0 & 0.060 [0.049, 0.071] & 18.0$\times$ [15.6, 21.1] \\
+72-h Cloudy-Sunny-Sunny (Live SOC) & 72 & 0 (0\%) & 76.7 [74.0, 79.3] & 0/1k & 0.839 & 0/1k [$\le$0.37] & 0.941/1.0680 & 44.8/32.7 & 0.051 [0.040, 0.062] & 16.6$\times$ [14.1, 20.2] \\
+24-h Initial $\mathrm{SOC}_0$ = 10\% & 24 & 0 (0\%) & 53.9 [50.8, 57.0] & 0/1k & 0.999 & 0/1k [$\le$0.37] & 0.952/1.0680 & 44.6/30.8 & 0.040 [0.026, 0.056] & 24.9$\times$ [18.8, 35.7] \\
+24-h Initial $\mathrm{SOC}_0$ = 50\% & 24 & 0 (0\%) & 76.1 [73.3, 78.7] & 0/1k & 1.760 & 0/1k [$\le$0.37] & 0.952/1.0680 & 52.9/42.9 & 0.243 [0.204, 0.285] & 7.2$\times$ [6.5, 8.3] \\
+24-h Initial $\mathrm{SOC}_0$ = 70\% & 24 & 0 (0\%) & 87.3 [85.1, 89.3] & 0/1k & 2.431 & 0/1k [$\le$0.37] & 0.952/1.0680 & 68.7/58.7 & 0.486 [0.425, 0.549] & 5.0$\times$ [4.6, 5.5] \\
+24-h Heavy-Tailed Student-t ($\nu{=}4$) & 24 & 53 (0.0018\%) & 50.5 [47.4, 53.6] & 0/1k & 1.190 & 0/1k [$\le$0.37] & 0.949/1.0680 & 44.7/32.1 & 0.200 [0.146, 0.257] & 5.9$\times$ [4.8, 7.6] \\
+24-h Neg. PV-Load Corr ($\rho{=}-0.30$) & 24 & 0 (0\%) & 55.6 [52.5, 58.7] & 0/1k & 1.348 & 0/1k [$\le$0.37] & 0.953/1.0680 & 43.1/30.6 & 0.074 [0.054, 0.094] & 18.3$\times$ [14.9, 23.5] \\
 \bottomrule
 \end{tabular}}
 \end{table*}

@@ -88,6 +88,9 @@ def optimize_network_strategy_socp(
     pv_coupled_bess: bool = True,      # BESS charges from local PV output (no speculative grid arbitrage)
     allow_curtail_when_flex: bool = True,
     pv_hosting_incentive_wan_per_mw: float = 0.0,
+    min_pv_mw: Optional[np.ndarray] = None,
+    per_site_curtail: bool = True,
+    allow_infeasible: bool = False,
 ) -> Dict[str, np.ndarray]:
     """
     Fully vectorized sparse convex QP co-optimization of PV hosting, flexible inverter
@@ -132,6 +135,8 @@ def optimize_network_strategy_socp(
 
     if allow_pv_scale:
         constraints.append(pv_cap_sub <= target_pv_mw[pv_idx])
+        if min_pv_mw is not None:
+            constraints.append(pv_cap_sub >= min_pv_mw[pv_idx])
 
     # PV availability (T, n_pv)
     pv_avail_sub = cp.outer(pv_profile_pu, pv_cap_sub) if allow_pv_scale else np.outer(pv_profile_pu, pv_cap_sub)
@@ -174,11 +179,16 @@ def optimize_network_strategy_socp(
         constraints.append(c3 * p_fl + s3 * q_fl <= r_in12 * s_inv_flex)
         constraints.append(c3 * p_fl - s3 * q_fl <= r_in12 * s_inv_flex)
 
-    # Annual curtailment cap (on flexible PV buses)
+    # Annual curtailment cap (per-site matching Eq. (A.3) verbatim, or aggregate if per_site_curtail=False)
     if max_curtail_ratio is not None and len(flex_sub_pos) > 0 and allow_curtail_when_flex:
-        total_avail_ann = cp.sum(cp.multiply(w_t[:, None], pv_avail_sub))
-        total_disp_ann = cp.sum(cp.multiply(w_t[:, None], p_pv_sub))
-        constraints.append(total_disp_ann >= (1.0 - max_curtail_ratio) * total_avail_ann)
+        if per_site_curtail:
+            avail_site = w_t @ pv_avail_sub[:, flex_sub_pos]
+            disp_site = w_t @ p_pv_sub[:, flex_sub_pos]
+            constraints.append(disp_site >= (1.0 - max_curtail_ratio) * avail_site)
+        else:
+            total_avail_ann = cp.sum(cp.multiply(w_t[:, None], pv_avail_sub))
+            total_disp_ann = cp.sum(cp.multiply(w_t[:, None], p_pv_sub))
+            constraints.append(total_disp_ann >= (1.0 - max_curtail_ratio) * total_avail_ann)
 
     # BESS variables & fully vectorized 24h cyclic constraints (only on n_bess buses!)
     if has_bess:
@@ -315,11 +325,15 @@ def optimize_network_strategy_socp(
             if prob.status in (cp.OPTIMAL, cp.OPTIMAL_INACCURATE):
                 solved = True
                 break
+            if solver_name == cp.CLARABEL and prob.status in (cp.INFEASIBLE, cp.INFEASIBLE_INACCURATE):
+                break
         except Exception:
             continue
     solve_time_ms = (_time.perf_counter() - t_s0) * 1000.0
 
     if not solved:
+        if allow_infeasible:
+            return {"status": str(prob.status), "feasible": False, "solve_time_ms": solve_time_ms}
         raise RuntimeError(f"Optimization failed with status {prob.status}")
 
     n_vars = int(sum(v.size for v in prob.variables()))
@@ -338,6 +352,12 @@ def optimize_network_strategy_socp(
     p_out_val = np.maximum(np.asarray(p_grid_out.value, dtype=float), 0.0)
     max_grid_simult = float(np.max(p_in_val * p_out_val))
 
+    # Per-site annual curtailment rate (%)
+    avail_bus = np.sum(w_t[:, None] * np.outer(pv_profile_pu, pv_cap_full), axis=0)
+    disp_bus = np.sum(w_t[:, None] * p_pv_out, axis=0)
+    site_curt_pct = np.where(avail_bus > 1e-6, np.maximum(0.0, avail_bus - disp_bus) / np.maximum(avail_bus, 1e-9) * 100.0, 0.0)
+    max_site_curt_pct = float(np.max(site_curt_pct))
+
     bess_e_full = np.zeros(N, dtype=float)
     bess_p_full = np.zeros(N, dtype=float)
     p_ch_out = np.zeros((T, N), dtype=float)
@@ -352,11 +372,13 @@ def optimize_network_strategy_socp(
 
     return {
         "status": prob.status,
+        "feasible": True,
         "obj_wan": float(prob.value),
         "solve_time_ms": float(solve_time_ms),
         "n_vars": n_vars,
         "n_constraints": n_constraints,
         "max_grid_simult": max_grid_simult,
+        "max_site_curt_pct": max_site_curt_pct,
         "pv_cap_mw": pv_cap_full,
         "bess_e_mwh": bess_e_full,
         "bess_p_mw": bess_p_full,
@@ -432,6 +454,15 @@ def evaluate_strategy_with_ac_verification(
     ann_exported_kwh = float(np.sum(w_t[:, None] * grid_out_mw) * 1000.0)
     ann_self_consumed_kwh = max(0.0, ann_pv_disp_kwh - ann_exported_kwh)
 
+    avail_bus = np.sum(w_t[:, None] * pv_avail_mw, axis=0)
+    disp_bus = np.sum(w_t[:, None] * p_pv_mw, axis=0)
+    site_curt_pct = np.where(
+        avail_bus > 1e-6,
+        np.maximum(0.0, avail_bus - disp_bus) / np.maximum(avail_bus, 1e-9) * 100.0,
+        0.0,
+    )
+    max_site_curt_pct = float(np.max(site_curt_pct))
+
     ann_loss_mwh = float(np.sum(w_t * ac_loss))
     ann_load_mwh = float(np.sum(w_t[:, None] * p_load_mw))
     loss_rate_pct = ann_loss_mwh / max(ann_load_mwh, 1e-6) * 100.0
@@ -459,6 +490,7 @@ def evaluate_strategy_with_ac_verification(
         "n_vars": int(opt_res.get("n_vars", 0)),
         "n_constraints": int(opt_res.get("n_constraints", 0)),
         "max_grid_simult": float(opt_res.get("max_grid_simult", 0.0)),
+        "max_site_curt_pct": max_site_curt_pct,
         "pv_total_mw": float(np.sum(pv_cap_mw)),
         "bess_total_mwh": float(np.sum(bess_e_mwh)),
         "bess_total_mw": float(np.sum(bess_p_mw)),

@@ -1,26 +1,28 @@
 \begin{table*}[!t]
 \centering
-\caption{Eleven-strategy techno-economic comparison on the adapted IEEE 33-bus feeder (120-h nonlinear AC-PF verified; zero-PV baseline losses $= 623.3$~MWh/yr; Case~3-Zone isolates Yellow+Red $Q$+DOE control at zero BESS; $\Delta$Soc.\ NPV reports absolute gain over Case~3 and share of Case~6's $+6.03$~M~CNY gain; full AC residuals in Table~\ref{tab:v4_ac_res}).}
+\caption{Brownfield techno-economic comparison across 12 strategies plus the hypothetical greenfield rigid reference (Case~1-GF, $C_j\ge 0$) on the adapted IEEE 33-bus feeder (120-h nonlinear AC-PF verified; zero-PV baseline losses $= 623.3$~MWh/yr; existing PV $4.95$~MW preserved via $C_j^{\mathrm{existing}}\le C_j^{\mathrm{PV}}\le \bar{C}_j^{\mathrm{PV}}$ and per-site curtailment $\le 5.0\%$ in Eq.~\eqref{eq:app_curt}). Comb.\ NPV denotes Combined Investor--DSO NPV (total portfolio replacement basis; pairwise differences $\Delta$Comb.\ NPV are invariant to sunk existing PV capex; Case~6 gain over Case~3 $= +6.12$~M~CNY; per-bus capacities archived in \texttt{v5\_bus\_capacities.csv} and full AC residuals in Table~\ref{tab:v4_ac_res}).}
 \label{tab:v2_ieee33}
 \scriptsize
-\setlength{\tabcolsep}{2.6pt}
+\setlength{\tabcolsep}{2.4pt}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lcccccccccccc@{}}
 \toprule
-Strategy & PV & BESS & PV/BESS Capex & Cost $F$ & Inv.\ NPV & Soc.\ NPV & $\Delta$Soc.\ NPV & Loss & Max $U$ & Curt. & IRR & Solve \\
+Strategy & PV & BESS & PV/BESS Capex & Cost $F$ & Inv.\ NPV & Comb.\ NPV & $\Delta$Comb.\ NPV & Loss & Max $U$ & Curt.\ (Agg/Site) & IRR & Solve \\
  & (MW) & (MWh) & (M CNY) & (M CNY/yr) & (M CNY) & (M CNY) & vs.\ C3 (\% C6) & (MWh) & (p.u.) & (\%) & (\%) & (ms) \\
 \midrule
-Case 1 (Rigid) & 6.09 & 0.00 & 19.48/0.00 & 12.127 & 28.54 & 29.59 & -1.30 & 475.1 & 1.0642 & 0.00 & 19.50 & 1421 \\
-Case 2a-CatB (Default) & 5.92 & 0.00 & 18.94/0.00 & 12.283 & 27.08 & 27.90 & -2.98 & 505.9 & 1.0660 & 0.00 & 19.19 & -- \\
-Case 2a-Tuned (Auto-Ref) & 6.01 & 0.00 & 19.23/0.00 & 12.251 & 27.23 & 28.28 & -2.60 & 474.3 & 1.0660 & 0.00 & 19.08 & -- \\
-Case 2b (Coord Q) & 7.13 & 0.00 & 22.80/0.00 & 12.016 & 29.44 & 30.88 & 0.00 (0\%) & 418.2 & 1.0649 & 0.00 & 18.01 & 1962 \\
-Case 3 (Uniform DOE) & 7.25 & 0.00 & 23.21/0.00 & 12.014 & 29.49 & 30.89 & 0.00 (ref.) & 425.1 & 1.0649 & 0.15 & 17.84 & 1613 \\
-\textbf{Case 3-Zone (Yel+Red DOE)} & 7.25 & 0.00 & 23.20/0.00 & 12.019 & 29.50 & 30.82 & -0.07 & 435.7 & 1.0648 & 0.13 & 17.84 & 1686 \\
-Case 4 (Uniform BESS) & 7.77 & 3.11 & 24.87/2.49 & 11.793 & 32.26 & 33.84 & +2.96 (49.1\%) & 398.0 & 1.0646 & 0.21 & 17.14 & 2758 \\
-\textbf{Case 5 (Red-Only BESS)} & 7.47 & 1.71 & 23.91/1.37 & 11.931 & 30.38 & 32.06 & +1.17 (19.4\%) & 384.6 & 1.0641 & 0.00 & 17.30 & 2274 \\
-Case 5-Local (Full Local) & 7.47 & 1.71 & 23.91/1.37 & 12.009 & 30.20 & 31.12 & +0.23 (3.8\%) & 492.4 & 1.0668 & 0.68 & 17.24 & -- \\
-\textbf{Case 7 (Yellow+Red BESS)} & 7.67 & 5.58 & 24.53/4.47 & 11.656 & 33.60 & 35.77 & +4.88 (80.9\%) & 315.4 & 1.0648 & 0.00 & 17.03 & 4029 \\
-\textbf{Case 6 (Unrestricted Opt)} & 7.70 & 8.32 & 24.65/6.65 & 11.583 & 34.64 & 36.92 & +6.03 (100.0\%) & 299.6 & 1.0648 & 0.00 & 16.63 & 3190 \\
+\textit{Case 1 (Rigid, Brownfield)} & 4.95 & 0.00 & \multicolumn{6}{c}{\textit{Infeasible under $C_j \ge C_j^{\mathrm{existing}}$ (baseline rigid $U_{\max}=1.0941 > 1.070$~p.u.)}} & 1.0941 & 0.00/0.00 & -- & -- \\
+Case 1-GF (Rigid, Greenfield) & 6.09 & 0.00 & 19.48/0.00 & 12.127 & 28.54 & 29.59 & -1.21 & 475.1 & 1.0642 & 0.00/0.00 & 19.50 & 1893 \\
+Case 2a-CatB (Default) & 5.58 & 0.00 & 17.85/0.00 & 12.411 & 25.61 & 26.39 & -4.40 & 513.4 & 1.0670 & 0.00/0.00 & 19.24 & -- \\
+Case 2a-Tuned (Auto-Ref) & 6.14 & 0.00 & 19.64/0.00 & 12.234 & 27.48 & 28.47 & -2.32 & 482.5 & 1.0670 & 0.00/0.00 & 18.94 & -- \\
+Case 2b (Coord Q) & 7.18 & 0.00 & 22.98/0.00 & 12.029 & 29.48 & 30.70 & -0.09 & 449.2 & 1.0647 & 0.00/0.00 & 17.94 & 1945 \\
+Case 3 (Uniform DOE) & 7.51 & 0.00 & 24.02/0.00 & 12.019 & 29.58 & 30.79 & 0.00 (ref.) & 450.9 & 1.0649 & 0.41/5.00 & 17.50 & 1618 \\
+\textbf{Case 3-Zone (Yel+Red DOE)} & 7.51 & 0.00 & 24.02/0.00 & 12.024 & 29.58 & 30.72 & -0.07 & 461.9 & 1.0648 & 0.40/5.00 & 17.50 & 1734 \\
+Case 4 (Uniform BESS) & 7.78 & 3.11 & 24.89/2.49 & 11.794 & 32.26 & 33.84 & +3.05 (49.8\%) & 398.6 & 1.0646 & 0.22/3.53 & 17.14 & 3229 \\
+\textbf{Case 5 (Red-Only BESS)} & 7.64 & 1.69 & 24.45/1.35 & 11.932 & 30.48 & 32.01 & +1.22 (19.9\%) & 405.6 & 1.0648 & 0.00/0.00 & 17.12 & 2419 \\
+Case 5-Local (Full Local) & 7.64 & 1.69 & 24.45/1.35 & 12.008 & 30.33 & 31.09 & +0.30 (4.9\%) & 515.0 & 1.0678 & 0.62/3.63 & 17.07 & -- \\
+\textbf{Case 7 (Yellow+Red BESS)} & 7.68 & 5.58 & 24.58/4.47 & 11.656 & 33.61 & 35.76 & +4.97 (81.2\%) & 317.5 & 1.0648 & 0.00/0.00 & 17.01 & 2781 \\
+\textbf{Case 7-AllControl (Y+R BESS)} & 7.69 & 5.58 & 24.61/4.47 & 11.651 & 33.62 & 35.83 & +5.04 (82.3\%) & 308.6 & 1.0648 & 0.00/0.00 & 17.01 & 2752 \\
+\textbf{Case 6 (Unrestricted Opt)} & 7.71 & 8.32 & 24.67/6.65 & 11.583 & 34.64 & 36.91 & +6.12 (100.0\%) & 300.5 & 1.0647 & 0.00/0.00 & 16.63 & 3107 \\
 \bottomrule
 \end{tabular}}
 \end{table*}

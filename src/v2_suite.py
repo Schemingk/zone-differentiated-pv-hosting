@@ -487,14 +487,16 @@ def _run_local_voltvar_sized_case(
     econ: EconomicParams,
     case_name: str,
     v_points: Tuple[float, float, float, float],
-    v_limit_pu: float = 1.066,
+    v_limit_pu: float = 1.067,
     base_loss_mwh: float = 0.0,
+    min_pv_mw: np.ndarray = None,
 ) -> StrategyResult:
     """
     Communication-free local Volt-Var droop sizing & 120-h exact nonlinear AC-PF verification.
     Supports both IEEE 1547-2018 Cat B default (0.92, 0.98, 1.02, 1.08) and autonomous-
     reference shifted deadband curves (e.g., V3 = V0 + 0.02).
-    Uses fair joint Zone 2/3 scaling + independent headroom top-up (zero Zone 3 starvation).
+    Under brownfield mode (min_pv_mw provided), preserves all existing PV installations
+    (C_j >= C_j^{existing}) and scales incremental headroom Delta C_j via fair 3-stage bisection.
     """
     T, N = tb.p_load_mw.shape
     t_noon = 96 + 12
@@ -511,7 +513,9 @@ def _run_local_voltvar_sized_case(
         )
         return float(np.max(r["vm_pu"]))
 
-    pv_cap = np.zeros(N, dtype=float)
+    base_vec = np.zeros(N, dtype=float) if min_pv_mw is None else np.asarray(min_pv_mw, dtype=float).copy()
+    delta_tgt = np.maximum(tb.target_pv_mw - base_vec, 0.0)
+    pv_cap = base_vec.copy()
     z1_idx = tb.zone_idx_map["Zone1"]
     z2_idx = tb.zone_idx_map["Zone2"]
     z3_idx = tb.zone_idx_map["Zone3"]
@@ -521,41 +525,41 @@ def _run_local_voltvar_sized_case(
     for _ in range(18):
         mid = 0.5 * (lo + hi)
         cand = pv_cap.copy()
-        cand[z1_idx] = mid * tb.target_pv_mw[z1_idx]
+        cand[z1_idx] = base_vec[z1_idx] + mid * delta_tgt[z1_idx]
         if _eval_peak_v(cand) <= v_limit_pu:
             lo = mid
         else:
             hi = mid
-    pv_cap[z1_idx] = lo * tb.target_pv_mw[z1_idx]
+    pv_cap[z1_idx] = base_vec[z1_idx] + lo * delta_tgt[z1_idx]
 
-    # 2. Fair joint scaling of Zones 2 & 3
+    # 2. Fair joint incremental scaling of Zones 2 & 3
     lo, hi = 0.0, 1.0
     for _ in range(18):
         mid = 0.5 * (lo + hi)
         cand = pv_cap.copy()
-        cand[z2_idx] = mid * tb.target_pv_mw[z2_idx]
-        cand[z3_idx] = mid * tb.target_pv_mw[z3_idx]
+        cand[z2_idx] = base_vec[z2_idx] + mid * delta_tgt[z2_idx]
+        cand[z3_idx] = base_vec[z3_idx] + mid * delta_tgt[z3_idx]
         if _eval_peak_v(cand) <= v_limit_pu:
             lo = mid
         else:
             hi = mid
-    pv_cap[z2_idx] = lo * tb.target_pv_mw[z2_idx]
-    pv_cap[z3_idx] = lo * tb.target_pv_mw[z3_idx]
+    pv_cap[z2_idx] = base_vec[z2_idx] + lo * delta_tgt[z2_idx]
+    pv_cap[z3_idx] = base_vec[z3_idx] + lo * delta_tgt[z3_idx]
 
-    # 3. Independent headroom top-up
+    # 3. Independent incremental headroom top-up
     for z_idx in (z2_idx, z3_idx):
-        cur_s = float(pv_cap[z_idx].sum() / max(tb.target_pv_mw[z_idx].sum(), 1e-9))
-        if cur_s < 0.999:
+        cur_s = float((pv_cap[z_idx] - base_vec[z_idx]).sum() / max(delta_tgt[z_idx].sum(), 1e-9))
+        if cur_s < 0.999 and delta_tgt[z_idx].sum() > 1e-9:
             lo, hi = cur_s, 1.0
             for _ in range(14):
                 mid = 0.5 * (lo + hi)
                 cand = pv_cap.copy()
-                cand[z_idx] = mid * tb.target_pv_mw[z_idx]
+                cand[z_idx] = base_vec[z_idx] + mid * delta_tgt[z_idx]
                 if _eval_peak_v(cand) <= v_limit_pu:
                     lo = mid
                 else:
                     hi = mid
-            pv_cap[z_idx] = lo * tb.target_pv_mw[z_idx]
+            pv_cap[z_idx] = base_vec[z_idx] + lo * delta_tgt[z_idx]
 
     # Exact 120-h closed-loop AC-PF verification
     s_inv = 1.10 * pv_cap
@@ -803,17 +807,21 @@ def _run_case5_true_local_verification(
 
 
 def run_v2_study3_strategies_on_feeder(tb, feeder_label: str, econ: EconomicParams) -> Dict:
-    print(f"\n=== V3 Study 3 ({feeder_label}): Complete 10-Strategy Evaluation (Incl. Case 7 Yellow+Red & True Local) ===", flush=True)
+    print(f"\n=== V5 Study 3 ({feeder_label}): Brownfield 12-Strategy + Greenfield Rigid Ref. (Per-Site <=5% Curtailment) ===", flush=True)
     N = tb.model.n_non_slack
     T = tb.p_load_mw.shape[0]
     ac = make_ac_pf_runner(tb.net, tb.model)
     rt24 = build_retail_tariff_matrix(tb)
     all_pv = tb.target_pv_mw > 1e-6
 
-    # Compute zero-PV no-BESS base feeder annual active losses via nonlinear AC-PF (for Social NPV baseline!)
+    # Compute zero-PV no-BESS base feeder annual active losses via nonlinear AC-PF
     w_t = np.repeat(tb.day_weights, 24)
     base_loss_mwh = float(sum(w_t[t] * ac(-tb.p_load_mw[t], -tb.q_load_mvar[t])["loss_mw"] for t in range(T)))
-    print(f"  [Zero-PV Base Feeder Loss ({feeder_label})] {base_loss_mwh:.1f} MWh/yr", flush=True)
+    # Also compute existing baseline rigid AC peak voltage (proving why Case 1 Brownfield is infeasible)
+    t_noon = 96 + 12
+    base_rigid_ac = ac(tb.pv_profile_pu[t_noon] * tb.base_pv_mw - tb.p_load_mw[t_noon], -tb.q_load_mvar[t_noon])
+    base_rigid_vmax = float(np.max(base_rigid_ac["vm_pu"]))
+    print(f"  [Zero-PV Base Loss ({feeder_label})] {base_loss_mwh:.1f} MWh/yr | Existing Rigid Vmax={base_rigid_vmax:.4f} p.u.", flush=True)
 
     z1_idx = tb.zone_idx_map["Zone1"]
     z2_idx = tb.zone_idx_map["Zone2"]
@@ -823,12 +831,14 @@ def run_v2_study3_strategies_on_feeder(tb, feeder_label: str, econ: EconomicPara
     flex_yr[z3_idx] = all_pv[z3_idx]
     bess_red = np.zeros(N, dtype=bool)
     bess_red[z3_idx] = all_pv[z3_idx]
-    bess_yr = flex_yr.copy()  # Case 7: Yellow + Red allowed BESS, Green excluded!
+    bess_yr = flex_yr.copy()
 
-    def _pack_row(res: StrategyResult) -> Dict:
+    def _pack_row(res: StrategyResult, brownfield: bool = True) -> Dict:
         m = res.metrics
         return {
             "Case": res.case_name,
+            "Feasible": True,
+            "Brownfield": brownfield,
             "PV_Total_MW": m["pv_total_mw"],
             "Z1_PV_MW": float(res.pv_cap_bus_mw[z1_idx].sum()),
             "Z2_PV_MW": float(res.pv_cap_bus_mw[z2_idx].sum()),
@@ -850,6 +860,7 @@ def run_v2_study3_strategies_on_feeder(tb, feeder_label: str, econ: EconomicPara
             "LCOE_CNY_kWh": m["lcoe_cny_kwh"],
             "Loss_MWh": m["ann_loss_mwh"],
             "Curt_pct": m["curtail_rate_pct"],
+            "Max_Site_Curt_pct": m["max_site_curt_pct"],
             "SelfUse_pct": m["self_use_rate_pct"],
             "Max_V_pu": m["ac_max_v_pu"],
             "Min_V_pu": m["ac_min_v_pu"],
@@ -862,76 +873,139 @@ def run_v2_study3_strategies_on_feeder(tb, feeder_label: str, econ: EconomicPara
             "Solve_ms": m["solve_time_ms"],
         }
 
-    # 1. Local IEEE 1547 Cat B default (0.92, 0.98, 1.02, 1.08) & Autonomous-Reference Tuned
+    # Verify Case 1 (Rigid) is infeasible under brownfield C_j >= C_j^{existing}
+    opt_c1_bf = optimize_network_strategy_socp(
+        tb.model, tb.p_load_mw, tb.q_load_mvar, tb.pv_profile_pu, tb.day_weights,
+        target_pv_mw=tb.target_pv_mw, allow_pv_scale=True,
+        flex_bus_mask=np.zeros(N, dtype=bool), bess_bus_mask=np.zeros(N, dtype=bool),
+        retail_tariff_24xN=rt24, allow_curtail_when_flex=False,
+        max_curtail_ratio=0.05, econ=econ, v0_pu=tb.v0_pu,
+        min_pv_mw=tb.base_pv_mw, per_site_curtail=True, allow_infeasible=True,
+    )
+    assert not opt_c1_bf.get("feasible", True), f"Expected Case 1 Brownfield infeasible on {feeder_label}!"
+    c1_infeas_row = {
+        "Case": "Case 1 (Rigid, Brownfield)",
+        "Feasible": False,
+        "Brownfield": True,
+        "PV_Total_MW": float(tb.base_pv_mw.sum()),
+        "Z1_PV_MW": float(tb.base_pv_mw[z1_idx].sum()),
+        "Z2_PV_MW": float(tb.base_pv_mw[z2_idx].sum()),
+        "Z3_PV_MW": float(tb.base_pv_mw[z3_idx].sum()),
+        "BESS_Total_MWh": 0.0, "Z1_BESS_MWh": 0.0, "Z2_BESS_MWh": 0.0, "Z3_BESS_MWh": 0.0,
+        "PV_Capex_MCNY": float("nan"), "BESS_Capex_MCNY": float("nan"), "Total_Capex_MCNY": float("nan"),
+        "Obj_F_MCNY_yr": float("nan"), "Ann_NetBen_MCNY_yr": float("nan"), "Ann_Social_NetBen_MCNY_yr": float("nan"),
+        "NPV_MCNY": float("nan"), "Social_NPV_MCNY": float("nan"), "IRR_pct": float("nan"), "DPP_yr": float("nan"),
+        "LCOE_CNY_kWh": float("nan"), "Loss_MWh": float("nan"), "Curt_pct": 0.0, "Max_Site_Curt_pct": 0.0,
+        "SelfUse_pct": float("nan"), "Max_V_pu": base_rigid_vmax, "Min_V_pu": float(np.min(base_rigid_ac["vm_pu"])),
+        "Max_Load_pct": float(np.max(base_rigid_ac["loading_pct"])), "Sub_Rev_MW": float(max(0.0, -base_rigid_ac["sub_p_mw"])),
+        "Max_Grid_Simult": 0.0, "Max_Bess_Simult": 0.0, "QP_Vars": 0, "QP_Constraints": 0, "Solve_ms": float(opt_c1_bf["solve_time_ms"]),
+    }
+
+    # Local IEEE 1547 Cat B default & Autonomous-Reference Tuned (Brownfield C >= base!)
     res_2a_catb = _run_local_voltvar_sized_case(
         tb, ac, rt24, econ, "Case 2a-CatB (Default)", (0.92, 0.98, 1.02, 1.08),
-        v_limit_pu=1.066, base_loss_mwh=base_loss_mwh,
+        v_limit_pu=1.067, base_loss_mwh=base_loss_mwh, min_pv_mw=tb.base_pv_mw,
     )
     res_2a_tuned = _run_local_voltvar_sized_case(
         tb, ac, rt24, econ, "Case 2a-Tuned (Auto-Ref)", (tb.v0_pu - 0.06, tb.v0_pu - 0.02, tb.v0_pu + 0.02, 1.068),
-        v_limit_pu=1.066, base_loss_mwh=base_loss_mwh,
+        v_limit_pu=1.067, base_loss_mwh=base_loss_mwh, min_pv_mw=tb.base_pv_mw,
     )
 
+    # All QP strategies: Case 1-GF is explicit greenfield ref (C>=0); all others preserve C >= base_pv_mw!
     qp_specs = [
-        ("Case 1 (Rigid)", np.zeros(N, dtype=bool), np.zeros(N, dtype=bool), None, False),
-        ("Case 2b (Coord Q)", all_pv, np.zeros(N, dtype=bool), None, False),
-        ("Case 3 (Uniform DOE)", all_pv, np.zeros(N, dtype=bool), None, True),
-        ("Case 4 (Uniform BESS)", all_pv, all_pv, np.where(all_pv, 0.40, 0.0), True),
-        ("Case 5 (Red-Only BESS)", flex_yr, bess_red, None, True),
-        ("Case 7 (Yellow+Red BESS)", flex_yr, bess_yr, None, True),
-        ("Case 6 (Unrestricted Opt)", all_pv, all_pv, None, True),
+        ("Case 1-GF (Rigid, Greenfield)", np.zeros(N, dtype=bool), np.zeros(N, dtype=bool), None, False, False),
+        ("Case 2b (Coord Q)", all_pv, np.zeros(N, dtype=bool), None, False, True),
+        ("Case 3 (Uniform DOE)", all_pv, np.zeros(N, dtype=bool), None, True, True),
+        ("Case 3-Zone (Yel+Red DOE)", flex_yr, np.zeros(N, dtype=bool), None, True, True),
+        ("Case 4 (Uniform BESS)", all_pv, all_pv, np.where(all_pv, 0.40, 0.0), True, True),
+        ("Case 5 (Red-Only BESS)", flex_yr, bess_red, None, True, True),
+        ("Case 7 (Yellow+Red BESS)", flex_yr, bess_yr, None, True, True),
+        ("Case 7-AllControl (Y+R BESS)", all_pv, bess_yr, None, True, True),
+        ("Case 6 (Unrestricted Opt)", all_pv, all_pv, None, True, True),
     ]
 
     results_map: Dict[str, StrategyResult] = {}
-    rows: List[Dict] = []
+    rows: List[Dict] = [c1_infeas_row]
 
-    for cname, fmask, bmask, fratio, acurt in qp_specs:
+    for cname, fmask, bmask, fratio, acurt, use_bf in qp_specs:
         opt = optimize_network_strategy_socp(
             tb.model, tb.p_load_mw, tb.q_load_mvar, tb.pv_profile_pu, tb.day_weights,
             target_pv_mw=tb.target_pv_mw, allow_pv_scale=True,
             flex_bus_mask=fmask, bess_bus_mask=bmask,
             retail_tariff_24xN=rt24, fixed_bess_ratio_mwh_per_mw=fratio,
             allow_curtail_when_flex=acurt, max_curtail_ratio=0.05, econ=econ, v0_pu=tb.v0_pu,
+            min_pv_mw=(tb.base_pv_mw if use_bf else None), per_site_curtail=True,
         )
+        if use_bf:
+            assert np.all(opt["pv_cap_mw"] >= tb.base_pv_mw - 1e-6), f"Brownfield violation on {cname}"
+        assert opt["max_site_curt_pct"] <= 5.01, f"Per-site curtailment exceeded 5% on {cname}: {opt['max_site_curt_pct']:.3f}%"
         res = evaluate_strategy_with_ac_verification(
             cname, cname, opt, ac,
             tb.p_load_mw, tb.q_load_mvar, tb.pv_profile_pu, tb.day_weights, rt24, econ,
             base_loss_mwh=base_loss_mwh,
         )
         results_map[cname] = res
-        rows.append(_pack_row(res))
-        if cname == "Case 1 (Rigid)":
+        rows.append(_pack_row(res, brownfield=use_bf))
+        if cname == "Case 1-GF (Rigid, Greenfield)":
             results_map[res_2a_catb.case_name] = res_2a_catb
             results_map[res_2a_tuned.case_name] = res_2a_tuned
-            rows.append(_pack_row(res_2a_catb))
-            rows.append(_pack_row(res_2a_tuned))
+            rows.append(_pack_row(res_2a_catb, brownfield=True))
+            rows.append(_pack_row(res_2a_tuned, brownfield=True))
 
-    # True 100%-Local Case 5-Local (zero central BESS schedule, zero central DOE!)
+    # True 100%-Local Case 5-Local (inherits Brownfield Case 5 hardware capacities!)
     res_c5_loc, fit_info = _run_case5_true_local_verification(
         tb, ac, results_map["Case 5 (Red-Only BESS)"], rt24, econ, base_loss_mwh=base_loss_mwh
     )
     results_map[res_c5_loc.case_name] = res_c5_loc
     c5_pos = [i for i, r in enumerate(rows) if r["Case"] == "Case 5 (Red-Only BESS)"][0]
-    rows.insert(c5_pos + 1, _pack_row(res_c5_loc))
+    rows.insert(c5_pos + 1, _pack_row(res_c5_loc, brownfield=True))
 
-    # Add Incremental NPV and Incremental Social NPV over zero-BESS Case 3 (Round-2 N1)
+    # Export per-bus PV and BESS capacities across all feasible strategies for full auditability
+    bus_cap_rows = []
+    for cname, res in results_map.items():
+        for b1 in tb.candidate_pv_buses_1idx:
+            idx = tb.model.bus_to_idx[b1 - 1]
+            zname = [z for z, arr in tb.zone_idx_map.items() if idx in arr][0]
+            bus_cap_rows.append({
+                "Feeder": feeder_label,
+                "Case": cname,
+                "Bus_1idx": int(b1),
+                "Zone": zname,
+                "Base_PV_MW": float(tb.base_pv_mw[idx]),
+                "Target_PV_MW": float(tb.target_pv_mw[idx]),
+                "Installed_PV_MW": float(res.pv_cap_bus_mw[idx]),
+                "Delta_PV_MW": float(res.pv_cap_bus_mw[idx] - tb.base_pv_mw[idx]),
+                "Installed_BESS_MWh": float(res.bess_e_bus_mwh[idx]),
+                "Installed_BESS_MW": float(res.bess_p_bus_mw[idx]),
+            })
+
+    # Add Incremental Investor NPV and Combined Investor-DSO NPV over zero-BESS Case 3
     by_case = {r["Case"]: r for r in rows}
     npv_c3 = by_case["Case 3 (Uniform DOE)"]["NPV_MCNY"]
     snpv_c3 = by_case["Case 3 (Uniform DOE)"]["Social_NPV_MCNY"]
     dsnpv_c6 = max(by_case["Case 6 (Unrestricted Opt)"]["Social_NPV_MCNY"] - snpv_c3, 1e-6)
     dnpv_c6 = max(by_case["Case 6 (Unrestricted Opt)"]["NPV_MCNY"] - npv_c3, 1e-6)
     for r in rows:
-        r["dNPV_vs_C3_MCNY"] = r["NPV_MCNY"] - npv_c3
-        r["dSocial_NPV_vs_C3_MCNY"] = r["Social_NPV_MCNY"] - snpv_c3
-        r["Incr_NPV_Share_vs_C6_pct"] = r["dNPV_vs_C3_MCNY"] / dnpv_c6 * 100.0
-        r["Incr_Social_NPV_Share_vs_C6_pct"] = r["dSocial_NPV_vs_C3_MCNY"] / dsnpv_c6 * 100.0
+        if not r["Feasible"]:
+            r["dNPV_vs_C3_MCNY"] = float("nan")
+            r["dSocial_NPV_vs_C3_MCNY"] = float("nan")
+            r["Incr_NPV_Share_vs_C6_pct"] = float("nan")
+            r["Incr_Social_NPV_Share_vs_C6_pct"] = float("nan")
+        else:
+            r["dNPV_vs_C3_MCNY"] = r["NPV_MCNY"] - npv_c3
+            r["dSocial_NPV_vs_C3_MCNY"] = r["Social_NPV_MCNY"] - snpv_c3
+            r["Incr_NPV_Share_vs_C6_pct"] = r["dNPV_vs_C3_MCNY"] / dnpv_c6 * 100.0
+            r["Incr_Social_NPV_Share_vs_C6_pct"] = r["dSocial_NPV_vs_C3_MCNY"] / dsnpv_c6 * 100.0
 
     for r in rows:
+        if not r["Feasible"]:
+            print(f"  [{r['Case']:28s}] INFEASIBLE (existing base PV={r['PV_Total_MW']:.2f} MW -> Vmax={r['Max_V_pu']:.4f} p.u. > 1.070)", flush=True)
+            continue
         print(
-            f"  [{r['Case']:26s}] PV={r['PV_Total_MW']:.2f} | BESS={r['BESS_Total_MWh']:.2f} | "
-            f"F={r['Obj_F_MCNY_yr']:.3f}M | NPV={r['NPV_MCNY']:.2f}M (dC3={r['dNPV_vs_C3_MCNY']:+.2f}) | "
-            f"SocNPV={r['Social_NPV_MCNY']:.2f}M (dC3={r['dSocial_NPV_vs_C3_MCNY']:+.2f}, {r['Incr_Social_NPV_Share_vs_C6_pct']:5.1f}% of C6) | "
-            f"Loss={r['Loss_MWh']:.1f} | Vmax={r['Max_V_pu']:.4f} | Curt={r['Curt_pct']:.2f}%",
+            f"  [{r['Case']:28s}] PV={r['PV_Total_MW']:.2f} | BESS={r['BESS_Total_MWh']:.2f} | "
+            f"F={r['Obj_F_MCNY_yr']:.3f}M | InvNPV={r['NPV_MCNY']:.2f}M | "
+            f"CombNPV={r['Social_NPV_MCNY']:.2f}M (dC3={r['dSocial_NPV_vs_C3_MCNY']:+.2f}, {r['Incr_Social_NPV_Share_vs_C6_pct']:5.1f}% of C6) | "
+            f"Loss={r['Loss_MWh']:.1f} | Vmax={r['Max_V_pu']:.4f} | Curt={r['Curt_pct']:.2f}% (maxSite={r['Max_Site_Curt_pct']:.2f}%)",
             flush=True,
         )
     print(
@@ -940,7 +1014,7 @@ def run_v2_study3_strategies_on_feeder(tb, feeder_label: str, econ: EconomicPara
         flush=True,
     )
 
-    # Per-Zone Marginal Value of Storage decomposition (CNY/kWh-yr):
+    # Per-Zone Marginal Value of Storage counterfactuals (Brownfield + per-site 5% curtailment):
     f_c3 = results_map["Case 3 (Uniform DOE)"].metrics["obj_total_cost_F_wan"]
     opt_no_v_0 = optimize_network_strategy_socp(
         tb.model, tb.p_load_mw, tb.q_load_mvar, tb.pv_profile_pu, tb.day_weights,
@@ -948,6 +1022,7 @@ def run_v2_study3_strategies_on_feeder(tb, feeder_label: str, econ: EconomicPara
         flex_bus_mask=all_pv, bess_bus_mask=np.zeros(N, dtype=bool),
         retail_tariff_24xN=rt24, allow_curtail_when_flex=True,
         max_curtail_ratio=0.05, econ=econ, v0_pu=tb.v0_pu, v_max_pu=1.30,
+        min_pv_mw=tb.base_pv_mw, per_site_curtail=True,
     )
     marginal_bess = []
     for zname, zidx in [("Zone1", z1_idx), ("Zone2", z2_idx), ("Zone3", z3_idx)]:
@@ -959,6 +1034,7 @@ def run_v2_study3_strategies_on_feeder(tb, feeder_label: str, econ: EconomicPara
             flex_bus_mask=all_pv, bess_bus_mask=bm_z,
             retail_tariff_24xN=rt24, allow_curtail_when_flex=True,
             max_curtail_ratio=0.05, econ=econ, v0_pu=tb.v0_pu,
+            min_pv_mw=tb.base_pv_mw, per_site_curtail=True,
         )
         opt_no_v_z = optimize_network_strategy_socp(
             tb.model, tb.p_load_mw, tb.q_load_mvar, tb.pv_profile_pu, tb.day_weights,
@@ -966,6 +1042,7 @@ def run_v2_study3_strategies_on_feeder(tb, feeder_label: str, econ: EconomicPara
             flex_bus_mask=all_pv, bess_bus_mask=bm_z,
             retail_tariff_24xN=rt24, allow_curtail_when_flex=True,
             max_curtail_ratio=0.05, econ=econ, v0_pu=tb.v0_pu, v_max_pu=1.30,
+            min_pv_mw=tb.base_pv_mw, per_site_curtail=True,
         )
         bess_mwh_z = float(opt_z["bess_e_mwh"].sum())
         total_gain_wan = float(f_c3 - opt_z["obj_wan"])
@@ -983,11 +1060,10 @@ def run_v2_study3_strategies_on_feeder(tb, feeder_label: str, econ: EconomicPara
         })
         print(
             f"  [Marginal BESS {feeder_label} {zname}] E={bess_mwh_z:.2f} MWh, dPV={pv_unlock_mw:+.3f} MW | "
-            f"Total dF={total_gain_wan*10:.1f} kCNY/yr = Arbitrage({arb_gain_wan*10:.1f}) + GridHosting({hosting_gain_wan*10:+.1f})",
+            f"Total dF={total_gain_wan*10:.1f} kCNY/yr = VoltUnconstr({arb_gain_wan*10:.1f}) + GridHosting({hosting_gain_wan*10:+.1f})",
             flush=True,
         )
 
-    # Operational post-sizing voltage compliance check (screening itself is one-time pre-connection!)
     op_compliance_c5 = {
         z: float(np.max(results_map["Case 5 (Red-Only BESS)"].ac_vm_pu[:, idxs]))
         for z, idxs in tb.zone_idx_map.items()
@@ -999,7 +1075,9 @@ def run_v2_study3_strategies_on_feeder(tb, feeder_label: str, econ: EconomicPara
 
     return {
         "base_loss_mwh": base_loss_mwh,
+        "base_rigid_vmax_pu": base_rigid_vmax,
         "rows": rows,
+        "bus_capacities": bus_cap_rows,
         "fit_info_c5_local": fit_info,
         "marginal_bess": marginal_bess,
         "operational_compliance_c5_vmax": op_compliance_c5,
@@ -1011,19 +1089,36 @@ def run_v2_study3_strategies_on_feeder(tb, feeder_label: str, econ: EconomicPara
 # =============================================================================
 # STUDY 4: 1,000-Trajectory Full 24-h Multi-Hour Stochastic Recourse Audit
 # =============================================================================
+def _batched_exact_ac_full(model: RadialDistFlowModel, v0_pu: float, p_b: np.ndarray, q_b: np.ndarray, Z_mat: np.ndarray):
+    """Batched exact complex Z-bus radial AC-PF returning (vm_pu, loading_pct, sub_rev_mw) for (S, N) batch."""
+    S_conj = (p_b - 1j * q_b) / model.s_base_mva
+    V = np.full(p_b.shape, v0_pu + 0.0j, dtype=np.complex128)
+    for _ in range(8):
+        V = v0_pu + (S_conj / np.conj(V)) @ Z_mat
+    I_inj = S_conj / np.conj(V)
+    I_br = I_inj @ model.B.T
+    i_abs = np.abs(I_br)
+    imax_pu = model.s_max_mva / model.s_base_mva
+    loading_pct = i_abs / imax_pu[None, :] * 100.0
+    loss_mw = np.sum((i_abs ** 2) * model.r_pu[None, :], axis=1) * model.s_base_mva
+    sub_rev_mw = np.maximum(0.0, np.sum(p_b, axis=1) - loss_mw)
+    return np.abs(V), loading_pct, sub_rev_mw
+
+
 def run_v2_study4_multihour_stochastic(tb33, econ: EconomicParams) -> Dict:
     """
-    Upgrades single-hour stress testing to 1,000 full 24-hour correlated sunny-day
-    trajectories (24,000 hourly network operating points per planning buffer!).
-    Tracks continuous battery SOC across all 24 hours with strict [0.10, 0.90] bounds,
-    fixes exact empirical CVaR95, and compares:
-      - Mode A: Open-Loop Day-Ahead Schedule (Full communication outage, no local fallback)
-      - Mode B: Communication-Outage Local Fallback (Autonomous tuned Volt-Var + local
-                voltage-triggered BESS charging within live SOC/PCS limits)
-      - Mode C: Closed-Loop Rolling Recourse (Explicit target U_tgt = 1.068 p.u.:
-                live SOC/PCS-bounded BESS -> proportional Q -> LCLDF-guided DOE trim)
+    V5 Full-Horizon 24-h Multi-Hour Stochastic Recourse Audit (1,000 trajectories x 24 h = 24,000
+    network states per mode/buffer). Every hour (daytime AND nighttime) is verified on exact
+    nonlinear AC power flow across all 5 constraint families (overvoltage, undervoltage, thermal,
+    substation reverse power, and inverter apparent-power capability).
+    Compares:
+      - Mode A: Open-Loop Day-Ahead Schedule (communication outage, fixed setpoints)
+      - Mode B: Cached-Schedule Outage Fallback (locally cached day-ahead BESS/Q schedules +
+                autonomous local Volt-Var, local emergency BESS >1.063, local Volt-Watt >1.068)
+      - Mode C: Closed-Loop Rolling Recourse (target U_tgt = 1.068 p.u.: live SOC/PCS-bounded
+                Red BESS -> proportional Q -> LCLDF-guided DOE trim)
     """
-    print("\n=== V2 Study 4: 1,000-Trajectory Full 24-h Multi-Hour Stochastic Audit ===", flush=True)
+    print("\n=== V5 Study 4: 1,000-Trajectory Full-Horizon 24-h Stochastic Audit (All 24 h Nonlinear AC) ===", flush=True)
     rng = np.random.default_rng(2028)
     n_traj = 1000
     H = 24
@@ -1031,23 +1126,18 @@ def run_v2_study4_multihour_stochastic(tb33, econ: EconomicParams) -> Dict:
     rt24 = build_retail_tariff_matrix(tb33)
     ac33 = make_ac_pf_runner(tb33.net, tb33.model)
     Z_mat33 = tb33.model.R + 1j * tb33.model.X
-    def exact_ac_batch33(p_b, q_b):
-        return solve_batched_zbus_bfs(tb33.model, p_b, q_b, v0_pu=tb33.v0_pu, n_iter=8, Z_mat=Z_mat33)
+    sub_rev_lim_mw = tb33.model.sub_rev_ratio * tb33.model.sub_s_max_mva  # 5.04 MW
 
     all_pv = tb33.target_pv_mw > 1e-6
     z2_idx, z3_idx = tb33.zone_idx_map["Zone2"], tb33.zone_idx_map["Zone3"]
     flex_c5 = np.zeros(N, dtype=bool); flex_c5[z2_idx] = all_pv[z2_idx]; flex_c5[z3_idx] = all_pv[z3_idx]
     bess_c5 = np.zeros(N, dtype=bool); bess_c5[z3_idx] = all_pv[z3_idx]
 
-    # Clear-sky sunny day slice: hours 96..119 (24 hours)
     day_sl = slice(96, 120)
     pv_prof_24 = tb33.pv_profile_pu[day_sl]
     p_ld_24 = tb33.p_load_mw[day_sl]
     q_ld_24 = tb33.q_load_mvar[day_sl]
 
-    # Temporally correlated AR(1) (rho=0.75) + spatial forecast errors over all 24 hours:
-    # PV feeder-wide AR(1) std=7.5%, local bus AR(1) std=4.5%, clipped [0.75, 1.15]
-    # Load feeder-wide AR(1) std=9.0%, local bus AR(1) std=6.0%, clipped [0.70, 1.25]
     rho = 0.75
     s_rho = np.sqrt(1.0 - rho ** 2)
     e_pv_f = np.zeros((n_traj, H))
@@ -1064,16 +1154,14 @@ def run_v2_study4_multihour_stochastic(tb33, econ: EconomicParams) -> Dict:
         e_ld_f[:, h] = rho * e_ld_f[:, h - 1] + s_rho * rng.normal(0.0, 0.090, size=n_traj)
         e_ld_b[:, h, :] = rho * e_ld_b[:, h - 1, :] + s_rho * rng.normal(0.0, 0.060, size=(n_traj, N))
 
-    pv_mult = np.clip(1.0 + e_pv_f[:, :, None] + e_pv_b, 0.75, 1.15)  # (S, 24, N)
-    ld_mult = np.clip(1.0 + e_ld_f[:, :, None] + e_ld_b, 0.70, 1.25)  # (S, 24, N)
+    pv_mult = np.clip(1.0 + e_pv_f[:, :, None] + e_pv_b, 0.75, 1.15)
+    ld_mult = np.clip(1.0 + e_ld_f[:, :, None] + e_ld_b, 0.70, 1.25)
     p_ld_s = p_ld_24[None, :, :] * ld_mult
     q_ld_s = q_ld_24[None, :, :] * ld_mult
-
-    # Active solar hours (where PV > 0) for full 24-h multi-hour audit (13 solar hours/day = 13,000 pts/mode)
-    solar_hours = [h for h in range(H) if pv_prof_24[h] > 1e-4]
+    solar_hours = set(h for h in range(H) if pv_prof_24[h] > 1e-4)
 
     buffers = [0.000, 0.002, 0.004, 0.008]
-    u_tgt = 1.0680  # Explicit closed-loop target voltage (0.002 p.u. linearization margin below 1.070)
+    u_tgt = 1.0680
     rows = []
     cdf_store = {}
 
@@ -1085,6 +1173,7 @@ def run_v2_study4_multihour_stochastic(tb33, econ: EconomicParams) -> Dict:
             flex_bus_mask=flex_c5, bess_bus_mask=bess_c5,
             retail_tariff_24xN=rt24, allow_curtail_when_flex=True,
             max_curtail_ratio=0.05, econ=econ, v0_pu=tb33.v0_pu, v_max_pu=v_opt_cap,
+            min_pv_mw=tb33.base_pv_mw, per_site_curtail=True,
         )
         pv_cap = opt["pv_cap_mw"]
         bess_e = opt["bess_e_mwh"]
@@ -1094,158 +1183,196 @@ def run_v2_study4_multihour_stochastic(tb33, econ: EconomicParams) -> Dict:
         p_ch_plan = opt["p_ch_mw"][day_sl]
         p_dis_plan = opt["p_dis_mw"][day_sl]
         s_inv = 1.10 * pv_cap
+        pv_act = pv_cap > 1e-6
+        b_act = bess_e > 1e-6
         soc_init = 0.25 * bess_e
 
-        p_pv_avail = (pv_prof_24[:, None] * pv_cap[None, :])[None, :, :] * pv_mult  # (S, 24, N)
+        # Physical inverter hardware nameplate clamping BEFORE recourse (logged separately from network curtailment!)
+        p_pv_avail_raw = (pv_prof_24[:, None] * pv_cap[None, :])[None, :, :] * pv_mult
+        p_pv_avail = np.minimum(p_pv_avail_raw, s_inv[None, None, :])
+        hw_clip_mwh_traj = np.sum(np.maximum(p_pv_avail_raw - p_pv_avail, 0.0), axis=(1, 2))
+        total_avail_mwh_traj = np.sum(p_pv_avail, axis=(1, 2))
+        hw_clip_pct = float(np.sum(hw_clip_mwh_traj) / max(np.sum(p_pv_avail_raw), 1e-6) * 100.0)
 
-        # --- Mode A: Open-Loop Day-Ahead Schedule (Communication Outage, Fixed Setpoints) ---
+        # --- Mode A: Open-Loop Day-Ahead Schedule (ALL 24 hours verified on nonlinear AC-PF) ---
         vmax_ol_day = np.zeros(n_traj)
-        for h in solar_hours:
-            p_inj = p_pv_avail[:, h, :] + p_dis_plan[h][None, :] - p_ch_plan[h][None, :] - p_ld_s[:, h, :]
-            q_inj = q_plan[h][None, :] - q_ld_s[:, h, :]
-            vm = exact_ac_batch33(p_inj, q_inj)
+        vmin_ol_day = np.full(n_traj, 2.0)
+        soc_ol = np.tile(soc_init[None, :], (n_traj, 1))
+        for h in range(H):
+            p_ch_h = np.minimum(p_ch_plan[h][None, :], np.maximum((0.90 * bess_e[None, :] - soc_ol) / 0.95, 0.0))
+            p_dis_h = np.minimum(p_dis_plan[h][None, :], np.maximum((soc_ol - 0.10 * bess_e[None, :]) * 0.95, 0.0))
+            soc_ol = np.clip(soc_ol + 0.95 * p_ch_h - p_dis_h / 0.95, 0.10 * bess_e[None, :], 0.90 * bess_e[None, :])
+            p_pv_h = p_pv_avail[:, h, :]
+            q_av_h = np.minimum(0.44 * s_inv[None, :], np.sqrt(np.maximum(s_inv[None, :] ** 2 - p_pv_h ** 2, 0.0)))
+            q_h = np.clip(q_plan[h][None, :], -q_av_h, q_av_h) if h in solar_hours else np.zeros((n_traj, N))
+            vm, _, _ = _batched_exact_ac_full(tb33.model, tb33.v0_pu, p_pv_h + p_dis_h - p_ch_h - p_ld_s[:, h, :], q_h - q_ld_s[:, h, :], Z_mat33)
             vmax_ol_day = np.maximum(vmax_ol_day, np.max(vm, axis=1))
+            vmin_ol_day = np.minimum(vmin_ol_day, np.min(vm, axis=1))
 
-        # --- Mode B: Communication-Outage Local Fallback (Converged IEEE 1547 Q(V) + Local Emergency BESS >1.063 + Local Volt-Watt >1.068) ---
+        # --- Mode B: Cached-Schedule Outage Fallback (ALL 24 hours verified on nonlinear AC-PF) ---
         vmax_fb_day = np.zeros(n_traj)
+        vmin_fb_day = np.full(n_traj, 2.0)
+        max_ld_fb_day = np.zeros(n_traj)
+        max_rev_fb_day = np.zeros(n_traj)
+        max_invs_fb_day = np.zeros(n_traj)
         soc_fb = np.tile(soc_init[None, :], (n_traj, 1))
         fb_extra_bess_mwh_traj = np.zeros(n_traj)
         fb_extra_curt_mwh_traj = np.zeros(n_traj)
-        fb_soc_sat = np.zeros(n_traj, dtype=bool)
-        total_avail_mwh_traj = np.sum(p_pv_avail, axis=(1, 2))
+        fb_soc_sat_any = np.zeros(n_traj, dtype=bool)
+        fb_soc_sat_all = np.zeros(n_traj, dtype=bool)
         for h in range(H):
-            if h not in solar_hours:
-                p_ch_h = np.minimum(p_ch_plan[h][None, :], np.maximum((0.90 * bess_e[None, :] - soc_fb) / 0.95, 0.0))
-                p_dis_h = np.minimum(p_dis_plan[h][None, :], np.maximum((soc_fb - 0.10 * bess_e[None, :]) * 0.95, 0.0))
-                soc_fb = np.clip(soc_fb + 0.95 * p_ch_h - p_dis_h / 0.95, 0.10 * bess_e[None, :], 0.90 * bess_e[None, :])
-                continue
             e_room = np.maximum((0.90 * bess_e[None, :] - soc_fb) / 0.95, 0.0)
             p_ch_base = np.minimum(p_ch_plan[h][None, :], np.minimum(bess_p[None, :], e_room))
             p_dis_h = np.minimum(p_dis_plan[h][None, :], np.maximum((soc_fb - 0.10 * bess_e[None, :]) * 0.95, 0.0))
             p_ch_h = p_ch_base.copy()
             p_pv_fb = p_pv_avail[:, h, :].copy()
-            q_h = np.tile(q_plan[h][None, :], (n_traj, 1))
-            for _ in range(7):
-                pred_v = solve_lindistflow(
-                    tb33.model, p_pv_fb + p_dis_h - p_ch_h - p_ld_s[:, h, :],
-                    q_h - q_ld_s[:, h, :], v0_pu=tb33.v0_pu, loss_compensated=True, n_iter=2,
-                )["vm_pu"]
-                # Autonomous local IEEE 1547 Volt-Var (V3=1.038, V4=1.064)
-                q_av = np.minimum(0.44 * s_inv[None, :], np.sqrt(np.maximum(s_inv[None, :] ** 2 - p_pv_fb ** 2, 0.0)))
-                q_droop = np.where(flex_c5[None, :], -q_av * np.clip((pred_v - 1.038) / 0.026, 0.0, 1.0), 0.0)
-                q_h = 0.50 * q_h + 0.50 * np.minimum(q_plan[h][None, :], q_droop)
-                # Local emergency BESS charging only when local V > 1.063 p.u.
-                p_room = np.maximum(bess_p[None, :] - p_ch_base, 0.0)
-                e_add = np.maximum(e_room - p_ch_base, 0.0)
-                add_ch = np.where(
-                    bess_c5[None, :] & (pred_v > 1.063),
-                    np.minimum(np.minimum(p_room, e_add), np.clip((pred_v - 1.063) / 0.008, 0.0, 1.0) * bess_p[None, :]),
-                    0.0,
-                )
-                p_ch_h = p_ch_base + add_ch
-                # Standard local Volt-Watt trim above 1.068 p.u. (only local bus voltage!)
-                vw_factor = np.where(flex_c5[None, :] & (pred_v > 1.068), 1.0 - np.clip((pred_v - 1.068) / 0.025, 0.0, 0.35), 1.0)
-                p_pv_fb = np.minimum(p_pv_fb, p_pv_avail[:, h, :] * vw_factor)
-            fb_extra_bess_mwh_traj += np.sum(np.maximum(p_ch_h - p_ch_base, 0.0), axis=1)
-            fb_extra_curt_mwh_traj += np.sum(np.maximum(p_pv_avail[:, h, :] - p_pv_fb, 0.0), axis=1)
+            q_h = np.zeros((n_traj, N))
+            if h in solar_hours:
+                q_av0 = np.minimum(0.44 * s_inv[None, :], np.sqrt(np.maximum(s_inv[None, :] ** 2 - p_pv_fb ** 2, 0.0)))
+                q_h = np.clip(np.tile(q_plan[h][None, :], (n_traj, 1)), -q_av0, q_av0)
+                for _ in range(7):
+                    pred_v = solve_lindistflow(
+                        tb33.model, p_pv_fb + p_dis_h - p_ch_h - p_ld_s[:, h, :],
+                        q_h - q_ld_s[:, h, :], v0_pu=tb33.v0_pu, loss_compensated=True, n_iter=2,
+                    )["vm_pu"]
+                    q_av = np.minimum(0.44 * s_inv[None, :], np.sqrt(np.maximum(s_inv[None, :] ** 2 - p_pv_fb ** 2, 0.0)))
+                    q_droop = np.where(flex_c5[None, :], -q_av * np.clip((pred_v - 1.038) / 0.026, 0.0, 1.0), 0.0)
+                    q_h = np.clip(0.50 * q_h + 0.50 * np.minimum(q_plan[h][None, :], q_droop), -q_av, q_av)
+                    p_room = np.maximum(bess_p[None, :] - p_ch_base, 0.0)
+                    e_add = np.maximum(e_room - p_ch_base, 0.0)
+                    add_ch = np.where(
+                        bess_c5[None, :] & (pred_v > 1.063),
+                        np.minimum(np.minimum(p_room, e_add), np.clip((pred_v - 1.063) / 0.008, 0.0, 1.0) * bess_p[None, :]),
+                        0.0,
+                    )
+                    p_ch_h = p_ch_base + add_ch
+                    vw_factor = np.where(flex_c5[None, :] & (pred_v > 1.068), 1.0 - np.clip((pred_v - 1.068) / 0.025, 0.0, 0.35), 1.0)
+                    p_pv_fb = np.minimum(p_pv_fb, p_pv_avail[:, h, :] * vw_factor)
+                # Final strict inverter S clamp
+                q_av_end = np.minimum(0.44 * s_inv[None, :], np.sqrt(np.maximum(s_inv[None, :] ** 2 - p_pv_fb ** 2, 0.0)))
+                q_h = np.clip(q_h, -q_av_end, q_av_end)
+                fb_extra_bess_mwh_traj += np.sum(np.maximum(p_ch_h - p_ch_base, 0.0), axis=1)
+                fb_extra_curt_mwh_traj += np.sum(np.maximum(p_pv_avail[:, h, :] - p_pv_fb, 0.0), axis=1)
             soc_fb = np.clip(soc_fb + 0.95 * p_ch_h - p_dis_h / 0.95, 0.10 * bess_e[None, :], 0.90 * bess_e[None, :])
-            if np.any(bess_e > 1e-6):
-                b_act = bess_e > 1e-6
-                fb_soc_sat |= np.any(soc_fb[:, b_act] >= 0.895 * bess_e[None, b_act], axis=1)
-            vm_fb = exact_ac_batch33(p_pv_fb + p_dis_h - p_ch_h - p_ld_s[:, h, :], q_h - q_ld_s[:, h, :])
+            if np.any(b_act):
+                fb_soc_sat_any |= np.any(soc_fb[:, b_act] >= 0.895 * bess_e[None, b_act], axis=1)
+                fb_soc_sat_all |= np.all(soc_fb[:, b_act] >= 0.895 * bess_e[None, b_act], axis=1)
+            vm_fb, ld_fb, rev_fb = _batched_exact_ac_full(tb33.model, tb33.v0_pu, p_pv_fb + p_dis_h - p_ch_h - p_ld_s[:, h, :], q_h - q_ld_s[:, h, :], Z_mat33)
             vmax_fb_day = np.maximum(vmax_fb_day, np.max(vm_fb, axis=1))
+            vmin_fb_day = np.minimum(vmin_fb_day, np.min(vm_fb, axis=1))
+            max_ld_fb_day = np.maximum(max_ld_fb_day, np.max(ld_fb, axis=1))
+            max_rev_fb_day = np.maximum(max_rev_fb_day, rev_fb)
+            if np.any(pv_act):
+                s_ratio_fb = np.sqrt(p_pv_fb[:, pv_act] ** 2 + q_h[:, pv_act] ** 2) / s_inv[None, pv_act]
+                max_invs_fb_day = np.maximum(max_invs_fb_day, np.max(s_ratio_fb, axis=1))
 
-        # --- Mode C: Closed-Loop Multi-Hour Rolling Recourse (Explicit target U_tgt = 1.068 p.u.) ---
+        # --- Mode C: Closed-Loop Multi-Hour Rolling Recourse (ALL 24 hours verified on nonlinear AC-PF) ---
         vmax_cl_day = np.zeros(n_traj)
+        vmin_cl_day = np.full(n_traj, 2.0)
         max_ld_cl_day = np.zeros(n_traj)
+        max_rev_cl_day = np.zeros(n_traj)
+        max_invs_cl_day = np.zeros(n_traj)
         soc_cl = np.tile(soc_init[None, :], (n_traj, 1))
         traj_activated = np.zeros(n_traj, dtype=bool)
-        traj_soc_sat = np.zeros(n_traj, dtype=bool)
+        traj_soc_sat_any = np.zeros(n_traj, dtype=bool)
+        traj_soc_sat_all = np.zeros(n_traj, dtype=bool)
         extra_bess_mwh_traj = np.zeros(n_traj)
         extra_curt_mwh_traj = np.zeros(n_traj)
         worst_ld_pair = (0.0, None, None)
         worst_v_pair = (0.0, None, None)
+        worst_vmin_pair = (2.0, None, None)
 
         for h in range(H):
-            if h not in solar_hours:
-                p_ch_h = np.minimum(p_ch_plan[h][None, :], np.maximum((0.90 * bess_e[None, :] - soc_cl) / 0.95, 0.0))
-                p_dis_h = np.minimum(p_dis_plan[h][None, :], np.maximum((soc_cl - 0.10 * bess_e[None, :]) * 0.95, 0.0))
-                soc_cl = np.clip(soc_cl + 0.95 * p_ch_h - p_dis_h / 0.95, 0.10 * bess_e[None, :], 0.90 * bess_e[None, :])
-                continue
-
             e_room_tot = np.maximum((0.90 * bess_e[None, :] - soc_cl) / 0.95, 0.0)
             p_ch_base = np.minimum(p_ch_plan[h][None, :], np.minimum(bess_p[None, :], e_room_tot))
             p_dis_base = np.minimum(p_dis_plan[h][None, :], np.maximum((soc_cl - 0.10 * bess_e[None, :]) * 0.95, 0.0))
             p_pv_h = p_pv_avail[:, h, :].copy()
-            q_h = np.tile(q_plan[h][None, :], (n_traj, 1))
-
-            pred0 = solve_lindistflow(
-                tb33.model, p_pv_h + p_dis_base - p_ch_base - p_ld_s[:, h, :],
-                q_h - q_ld_s[:, h, :], v0_pu=tb33.v0_pu, loss_compensated=True, n_iter=2,
-            )["vm_pu"]
-            act_h = np.max(pred0, axis=1) > u_tgt
-            traj_activated |= act_h
-
             p_ch_h = p_ch_base.copy()
-            if np.any(act_h):
-                surplus_h = np.maximum(p_pv_h - p_pv_plan[h][None, :], 0.0)
-                rem_p = np.maximum(bess_p[None, :] - p_ch_base, 0.0)
-                rem_e = np.maximum(e_room_tot - p_ch_base, 0.0)
-                add_ch = np.where(act_h[:, None] & bess_c5[None, :], np.minimum(surplus_h, np.minimum(rem_p, rem_e)), 0.0)
-                p_ch_h = p_ch_base + add_ch
-                extra_bess_mwh_traj += np.sum(add_ch, axis=1)
+            q_h = np.zeros((n_traj, N))
 
-            for _ in range(4):
-                pred = solve_lindistflow(
-                    tb33.model, p_pv_h + p_dis_base - p_ch_h - p_ld_s[:, h, :],
+            if h in solar_hours:
+                q_av0 = np.minimum(0.44 * s_inv[None, :], np.sqrt(np.maximum(s_inv[None, :] ** 2 - p_pv_h ** 2, 0.0)))
+                q_h = np.clip(np.tile(q_plan[h][None, :], (n_traj, 1)), -q_av0, q_av0)
+
+                pred0 = solve_lindistflow(
+                    tb33.model, p_pv_h + p_dis_base - p_ch_base - p_ld_s[:, h, :],
                     q_h - q_ld_s[:, h, :], v0_pu=tb33.v0_pu, loss_compensated=True, n_iter=2,
                 )["vm_pu"]
-                vmax_p = np.max(pred, axis=1, keepdims=True)
-                over_q = vmax_p > u_tgt
-                if np.any(over_q):
-                    q_av = np.minimum(0.44 * s_inv[None, :], np.sqrt(np.maximum(s_inv[None, :] ** 2 - p_pv_h ** 2, 0.0)))
-                    alpha_q = np.clip((vmax_p - u_tgt) / 0.006, 0.0, 1.0)
-                    q_tgt = np.minimum(q_h, q_plan[h][None, :] - alpha_q * np.maximum(q_plan[h][None, :] + q_av, 0.0))
-                    q_h = np.where(flex_c5[None, :] & over_q, np.maximum(q_tgt, -q_av), q_h)
+                act_h = np.max(pred0, axis=1) > u_tgt
+                traj_activated |= act_h
 
-                pred2 = solve_lindistflow(
-                    tb33.model, p_pv_h + p_dis_base - p_ch_h - p_ld_s[:, h, :],
-                    q_h - q_ld_s[:, h, :], v0_pu=tb33.v0_pu, loss_compensated=True, n_iter=2,
-                )["vm_pu"]
-                over_p = np.max(pred2, axis=1) > u_tgt
-                if np.any(over_p):
-                    exc_v = np.maximum(np.max(pred2[over_p], axis=1) - (u_tgt - 0.0005), 0.0)
-                    trim = np.clip(exc_v / 0.075, 0.0, 0.40)[:, None]
-                    p_pv_h[over_p] = np.where(flex_c5[None, :], p_pv_h[over_p] * (1.0 - trim), p_pv_h[over_p])
+                if np.any(act_h):
+                    surplus_h = np.maximum(p_pv_h - p_pv_plan[h][None, :], 0.0)
+                    rem_p = np.maximum(bess_p[None, :] - p_ch_base, 0.0)
+                    rem_e = np.maximum(e_room_tot - p_ch_base, 0.0)
+                    add_ch = np.where(act_h[:, None] & bess_c5[None, :], np.minimum(surplus_h, np.minimum(rem_p, rem_e)), 0.0)
+                    p_ch_h = p_ch_base + add_ch
+                    extra_bess_mwh_traj += np.sum(add_ch, axis=1)
+
+                for _ in range(4):
+                    pred = solve_lindistflow(
+                        tb33.model, p_pv_h + p_dis_base - p_ch_h - p_ld_s[:, h, :],
+                        q_h - q_ld_s[:, h, :], v0_pu=tb33.v0_pu, loss_compensated=True, n_iter=2,
+                    )["vm_pu"]
+                    vmax_p = np.max(pred, axis=1, keepdims=True)
+                    over_q = vmax_p > u_tgt
+                    if np.any(over_q):
+                        q_av = np.minimum(0.44 * s_inv[None, :], np.sqrt(np.maximum(s_inv[None, :] ** 2 - p_pv_h ** 2, 0.0)))
+                        alpha_q = np.clip((vmax_p - u_tgt) / 0.006, 0.0, 1.0)
+                        q_tgt = np.minimum(q_h, q_plan[h][None, :] - alpha_q * np.maximum(q_plan[h][None, :] + q_av, 0.0))
+                        q_h = np.where(flex_c5[None, :] & over_q, np.clip(q_tgt, -q_av, q_av), q_h)
+
+                    pred2 = solve_lindistflow(
+                        tb33.model, p_pv_h + p_dis_base - p_ch_h - p_ld_s[:, h, :],
+                        q_h - q_ld_s[:, h, :], v0_pu=tb33.v0_pu, loss_compensated=True, n_iter=2,
+                    )["vm_pu"]
+                    over_p = np.max(pred2, axis=1) > u_tgt
+                    if np.any(over_p):
+                        exc_v = np.maximum(np.max(pred2[over_p], axis=1) - (u_tgt - 0.0005), 0.0)
+                        trim = np.clip(exc_v / 0.075, 0.0, 0.40)[:, None]
+                        p_pv_h[over_p] = np.where(flex_c5[None, :], p_pv_h[over_p] * (1.0 - trim), p_pv_h[over_p])
+
+                q_av_end = np.minimum(0.44 * s_inv[None, :], np.sqrt(np.maximum(s_inv[None, :] ** 2 - p_pv_h ** 2, 0.0)))
+                q_h = np.clip(q_h, -q_av_end, q_av_end)
+                extra_curt_mwh_traj += np.sum(np.maximum(p_pv_avail[:, h, :] - p_pv_h, 0.0), axis=1)
 
             soc_cl = np.clip(soc_cl + 0.95 * p_ch_h - p_dis_base / 0.95, 0.10 * bess_e[None, :], 0.90 * bess_e[None, :])
-            if np.any(bess_e > 1e-6):
-                b_act = bess_e > 1e-6
-                sat_h = np.any(soc_cl[:, b_act] >= 0.895 * bess_e[None, b_act], axis=1)
-                traj_soc_sat |= sat_h
-
-            extra_curt_mwh_traj += np.sum(np.maximum(p_pv_avail[:, h, :] - p_pv_h, 0.0), axis=1)
+            if np.any(b_act):
+                traj_soc_sat_any |= np.any(soc_cl[:, b_act] >= 0.895 * bess_e[None, b_act], axis=1)
+                traj_soc_sat_all |= np.all(soc_cl[:, b_act] >= 0.895 * bess_e[None, b_act], axis=1)
 
             p_inj_cl = p_pv_h + p_dis_base - p_ch_h - p_ld_s[:, h, :]
             q_inj_cl = q_h - q_ld_s[:, h, :]
-            vm_cl = exact_ac_batch33(p_inj_cl, q_inj_cl)
+            vm_cl, ld_cl, rev_cl = _batched_exact_ac_full(tb33.model, tb33.v0_pu, p_inj_cl, q_inj_cl, Z_mat33)
             v_h_max = np.max(vm_cl, axis=1)
+            v_h_min = np.min(vm_cl, axis=1)
+            ld_h_max = np.max(ld_cl, axis=1)
             vmax_cl_day = np.maximum(vmax_cl_day, v_h_max)
+            vmin_cl_day = np.minimum(vmin_cl_day, v_h_min)
+            max_ld_cl_day = np.maximum(max_ld_cl_day, ld_h_max)
+            max_rev_cl_day = np.maximum(max_rev_cl_day, rev_cl)
+            if np.any(pv_act):
+                s_ratio_cl = np.sqrt(p_pv_h[:, pv_act] ** 2 + q_h[:, pv_act] ** 2) / s_inv[None, pv_act]
+                max_invs_cl_day = np.maximum(max_invs_cl_day, np.max(s_ratio_cl, axis=1))
+
             i_v = int(np.argmax(v_h_max))
             if v_h_max[i_v] > worst_v_pair[0]:
                 worst_v_pair = (float(v_h_max[i_v]), p_inj_cl[i_v].copy(), q_inj_cl[i_v].copy())
+            i_vmin = int(np.argmin(v_h_min))
+            if v_h_min[i_vmin] < worst_vmin_pair[0]:
+                worst_vmin_pair = (float(v_h_min[i_vmin]), p_inj_cl[i_vmin].copy(), q_inj_cl[i_vmin].copy())
+            i_w = int(np.argmax(ld_h_max))
+            if ld_h_max[i_w] > worst_ld_pair[0]:
+                worst_ld_pair = (float(ld_h_max[i_w]), p_inj_cl[i_w].copy(), q_inj_cl[i_w].copy())
 
-            lc_cl = solve_lindistflow(tb33.model, p_inj_cl, q_inj_cl, v0_pu=tb33.v0_pu, loss_compensated=True, n_iter=3)
-            ld_h = np.max(lc_cl["loading_ratio"], axis=1) * 100.0
-            max_ld_cl_day = np.maximum(max_ld_cl_day, ld_h)
-            i_w = int(np.argmax(ld_h))
-            if ld_h[i_w] > worst_ld_pair[0]:
-                worst_ld_pair = (float(ld_h[i_w]), p_inj_cl[i_w].copy(), q_inj_cl[i_w].copy())
-
-        # Cross-verify worst-case voltage and thermal points directly with pandapower NR
+        # Cross-verify worst overvoltage, worst evening undervoltage, and worst thermal point via pandapower NR
         ac_worst_ld = float(np.max(ac33(worst_ld_pair[1], worst_ld_pair[2])["loading_pct"]))
         ac_worst_v = float(np.max(ac33(worst_v_pair[1], worst_v_pair[2])["vm_pu"]))
-        assert abs(ac_worst_v - worst_v_pair[0]) < 1e-5, f"Z-bus vs pandapower mismatch: {ac_worst_v} vs {worst_v_pair[0]}"
+        ac_worst_vmin = float(np.min(ac33(worst_vmin_pair[1], worst_vmin_pair[2])["vm_pu"]))
+        assert abs(ac_worst_v - worst_v_pair[0]) < 1e-5
+        assert abs(ac_worst_vmin - worst_vmin_pair[0]) < 1e-5
+        assert float(np.max(max_invs_cl_day)) <= 1.0001, f"CL inverter S violation: {np.max(max_invs_cl_day)}"
+        assert float(np.max(max_invs_fb_day)) <= 1.0001, f"FB inverter S violation: {np.max(max_invs_fb_day)}"
 
         def exact_stats(arr):
             vvp = float(np.mean(arr > 1.070) * 100.0)
@@ -1259,48 +1386,56 @@ def run_v2_study4_multihour_stochastic(tb33, econ: EconomicParams) -> Dict:
         vvp_ol, p99_ol, max_ol, cvar_ol = exact_stats(vmax_ol_day)
         vvp_fb, p99_fb, max_fb, cvar_fb = exact_stats(vmax_fb_day)
         vvp_cl, p99_cl, max_cl, cvar_cl = exact_stats(vmax_cl_day)
-        assert cvar_ol + 1e-4 >= 0.2 * max(p99_ol - 1.070, 0.0), f"CVaR95 consistency failed: {cvar_ol} vs P99={p99_ol}"
+        assert cvar_ol + 1e-4 >= 0.2 * max(p99_ol - 1.070, 0.0)
 
         fb_curt_pct = float(np.sum(fb_extra_curt_mwh_traj) / max(np.sum(total_avail_mwh_traj), 1e-6) * 100.0)
         fb_extra_bess_kwh = float(np.mean(fb_extra_bess_mwh_traj) * 1000.0)
-        fb_soc_sat_pct = float(np.mean(fb_soc_sat) * 100.0)
-
         extra_curt_pct = float(np.sum(extra_curt_mwh_traj) / max(np.sum(total_avail_mwh_traj), 1e-6) * 100.0)
         mean_extra_bess_kwh = float(np.mean(extra_bess_mwh_traj) * 1000.0)
-        soc_sat_pct = float(np.mean(traj_soc_sat) * 100.0)
         act_rate_pct = float(np.mean(traj_activated) * 100.0)
-        infeas_pct = float(np.mean(vmax_cl_day > 1.070) * 100.0)
 
         rows.append({
             "Buffer_pu": buf,
             "Vopt_Cap_pu": v_opt_cap,
             "PV_MW": float(pv_cap.sum()),
             "BESS_MWh": float(bess_e.sum()),
+            "HW_Clip_pct": hw_clip_pct,
             "OL_VVP_pct": vvp_ol,
             "OL_P99_pu": p99_ol,
             "OL_Max_pu": max_ol,
+            "OL_Min_pu": float(np.min(vmin_ol_day)),
             "OL_CVaR95_pu": cvar_ol,
             "Fallback_VVP_pct": vvp_fb,
             "Fallback_Max_pu": max_fb,
+            "Fallback_Min_pu": float(np.min(vmin_fb_day)),
             "Fallback_Extra_BESS_kWh_day": fb_extra_bess_kwh,
-            "Fallback_SOC_Sat_pct": fb_soc_sat_pct,
+            "Fallback_SOC_Sat_Any_pct": float(np.mean(fb_soc_sat_any) * 100.0),
+            "Fallback_SOC_Sat_All_pct": float(np.mean(fb_soc_sat_all) * 100.0),
             "Fallback_Curt_pct": fb_curt_pct,
             "CL_Act_Rate_pct": act_rate_pct,
             "CL_VVP_pct": vvp_cl,
             "CL_Max_pu": max_cl,
+            "CL_Min_pu": float(np.min(vmin_cl_day)),
+            "CL_UnderV_Viol_k": int(np.sum(vmin_cl_day < 0.930)),
+            "CL_Therm_Viol_k": int(np.sum(max_ld_cl_day > 100.0)),
+            "CL_SubRev_Viol_k": int(np.sum(max_rev_cl_day > sub_rev_lim_mw)),
+            "CL_InvS_Viol_k": int(np.sum(max_invs_cl_day > 1.0001)),
             "CL_Max_Load_pct": ac_worst_ld,
+            "CL_Max_SubRev_MW": float(np.max(max_rev_cl_day)),
+            "CL_Max_InvS_Ratio": float(np.max(max_invs_cl_day)),
             "Extra_BESS_kWh_day": mean_extra_bess_kwh,
-            "SOC_Sat_Traj_pct": soc_sat_pct,
+            "SOC_Sat_Any_Traj_pct": float(np.mean(traj_soc_sat_any) * 100.0),
+            "SOC_Sat_All_Traj_pct": float(np.mean(traj_soc_sat_all) * 100.0),
             "Extra_Curt_pct": extra_curt_pct,
-            "Infeas_Traj_pct": infeas_pct,
+            "Infeas_Traj_pct": float(np.mean(vmax_cl_day > 1.070) * 100.0),
         })
         cdf_store[f"{buf:.3f}"] = {"ol": vmax_ol_day, "fb": vmax_fb_day, "cl": vmax_cl_day}
         print(
-            f"  [Buf={buf:.3f}] PV={pv_cap.sum():.2f} MW | "
-            f"OL: VVP={vvp_ol:5.1f}%, P99={p99_ol:.4f}, CVaR95={cvar_ol:.4f} | "
-            f"Outage-FB: VVP={vvp_fb:4.1f}% (Max={max_fb:.4f}, dBESS={fb_extra_bess_kwh:.1f}kWh/d, Curt={fb_curt_pct:.3f}%) | "
-            f"CL(U_tgt=1.068): Act={act_rate_pct:5.1f}%, VVP={vvp_cl:4.1f}%, Max={max_cl:.4f}, Load={ac_worst_ld:.1f}%, "
-            f"dBESS={mean_extra_bess_kwh:.1f}kWh/d, SOCSat={soc_sat_pct:.1f}%, Curt={extra_curt_pct:.3f}%",
+            f"  [Buf={buf:.3f}] PV={pv_cap.sum():.2f} | OL: VVP={vvp_ol:5.1f}%, CVaR={cvar_ol:.4f} | "
+            f"Cached-FB: VVP={vvp_fb:4.1f}% (Curt={fb_curt_pct:.3f}%) | "
+            f"CL(24h AC): VVP={vvp_cl:4.1f}%, Vmin={np.min(vmin_cl_day):.4f}, Load={ac_worst_ld:.1f}%, "
+            f"SubRev={np.max(max_rev_cl_day):.2f}MW, InvS={np.max(max_invs_cl_day):.3f}, "
+            f"UnderV/Therm/Rev/InvS={rows[-1]['CL_UnderV_Viol_k']}/{rows[-1]['CL_Therm_Viol_k']}/{rows[-1]['CL_SubRev_Viol_k']}/{rows[-1]['CL_InvS_Viol_k']}, Curt={extra_curt_pct:.3f}%",
             flush=True,
         )
 
@@ -1311,7 +1446,7 @@ def run_v2_study4_multihour_stochastic(tb33, econ: EconomicParams) -> Dict:
 # STUDY 6: NPV Economic Phase Diagram, Sweeps (k=2..6, Thresholds) & Regimes
 # =============================================================================
 def run_v2_study6_economics_regimes(tb33, km_maps: Dict[int, Dict], base_loss_mwh: float) -> Dict:
-    print("\n=== V3 Study 6: Social/Investor NPV Phase Diagram (C3/C4/C5/C7/C6), Sweeps & 3 International Regimes ===", flush=True)
+    print("\n=== V5 Study 6: Combined Investor-DSO NPV Phase Diagram (C3/C4/C5/C7/C6), Sweeps & 3 Stylized Archetypes ===", flush=True)
     N = tb33.model.n_non_slack
     rt24 = build_retail_tariff_matrix(tb33)
     ac33 = make_ac_pf_runner(tb33.net, tb33.model)
@@ -1347,7 +1482,6 @@ def run_v2_study6_economics_regimes(tb33, km_maps: Dict[int, Dict], base_loss_mw
             "sub_p_mw": sub_p_mw,
         }
 
-    # Cross-check exact equivalence against pandapower NR on peak-PV hour
     _chk_p = tb33.target_pv_mw * 0.6 - tb33.p_load_mw[108]
     _chk_q = -tb33.q_load_mvar[108]
     _r_pp = ac33(_chk_p, _chk_q)
@@ -1368,7 +1502,6 @@ def run_v2_study6_economics_regimes(tb33, km_maps: Dict[int, Dict], base_loss_mw
         pv_av = float(np.sum(w_t[:, None] * np.outer(pv_p, opt["pv_cap_mw"])) * 1000.0)
         pv_dp = float(np.sum(w_t[:, None] * opt["p_pv_mw"]) * 1000.0)
         ann_exp = float(np.sum(w_t[:, None] * g_out) * 1000.0)
-        # Batched exact AC losses via Z-bus (120 hours in <0.5 ms!)
         p_inj_T = opt["p_pv_mw"] + opt["p_dis_mw"] - opt["p_ch_mw"] - p_ld
         q_inj_T = opt["q_pv_mvar"] - q_ld
         S_c = (p_inj_T - 1j * q_inj_T) / _sbase33
@@ -1388,13 +1521,13 @@ def run_v2_study6_economics_regimes(tb33, km_maps: Dict[int, Dict], base_loss_mw
         em["ann_loss_mwh"] = ann_loss_mwh
         return em
 
-    # --- 6A: BESS Capex Phase Diagram (0.65 .. 1.50 CNY/Wh) comparing Case 3, 4, 5, 7, 6 ---
-    # Solve zero-BESS Case 3 ONCE (independent of BESS capex)
+    # --- 6A: BESS Capex Phase Diagram (0.65 .. 1.50 CNY/Wh) comparing Case 3, 4, 5, 7, 6 (Brownfield) ---
     ec_ref = EconomicParams()
     opt_c3_ref = optimize_network_strategy_socp(
         tb33.model, tb33.p_load_mw, tb33.q_load_mvar, tb33.pv_profile_pu, tb33.day_weights,
         tb33.target_pv_mw, allow_pv_scale=True, flex_bus_mask=all_pv, bess_bus_mask=np.zeros(N, dtype=bool),
         retail_tariff_24xN=rt24, econ=ec_ref, v0_pu=tb33.v0_pu,
+        min_pv_mw=tb33.base_pv_mw, per_site_curtail=True,
     )
     em_c3_ref = _quick_npv_eval(opt_c3_ref, tb33.p_load_mw, tb33.q_load_mvar, tb33.pv_profile_pu, rt24, ec_ref)
     c3_pv = float(opt_c3_ref["pv_cap_mw"].sum())
@@ -1421,6 +1554,7 @@ def run_v2_study6_economics_regimes(tb33, km_maps: Dict[int, Dict], base_loss_mw
                 tb33.model, tb33.p_load_mw, tb33.q_load_mvar, tb33.pv_profile_pu, tb33.day_weights,
                 tb33.target_pv_mw, allow_pv_scale=True, flex_bus_mask=fm, bess_bus_mask=bm,
                 retail_tariff_24xN=rt24, fixed_bess_ratio_mwh_per_mw=fr, econ=ec, v0_pu=tb33.v0_pu,
+                min_pv_mw=tb33.base_pv_mw, per_site_curtail=True,
             )
             em = _quick_npv_eval(opt, tb33.p_load_mw, tb33.q_load_mvar, tb33.pv_profile_pu, rt24, ec)
             r_out[f"{tag}_PV_MW"] = float(opt["pv_cap_mw"].sum())
@@ -1441,14 +1575,14 @@ def run_v2_study6_economics_regimes(tb33, km_maps: Dict[int, Dict], base_loss_mw
         r_out["C7_NPV_Retention_vs_C6_pct"] = r_out["C7_Social_NPV_MCNY"] / max(r_out["C6_Social_NPV_MCNY"], 1e-6) * 100.0
         phase_rows.append(r_out)
         print(
-            f"  [Phase bc={bc:.2f}] SocNPV(M): C3={c3_snpv:.2f}, C4={r_out['C4_Social_NPV_MCNY']:.2f}, "
+            f"  [Phase bc={bc:.2f}] CombNPV(M): C3={c3_snpv:.2f}, C4={r_out['C4_Social_NPV_MCNY']:.2f}, "
             f"C5={r_out['C5_Social_NPV_MCNY']:.2f} (dC3={r_out['C5_Incr_Social_Share_pct']:.0f}% C6), "
             f"C7={r_out['C7_Social_NPV_MCNY']:.2f} (dC3={r_out['C7_Incr_Social_Share_pct']:.0f}% C6), C6={r_out['C6_Social_NPV_MCNY']:.2f} | "
             f"BESS: C5={r_out['C5_BESS_MWh']:.2f}, C7={r_out['C7_BESS_MWh']:.2f}, C6={r_out['C6_BESS_MWh']:.2f}",
             flush=True,
         )
 
-    # --- 6B: 2D Social NPV Sensitivity Surface (Export Tariff x BESS Capex) for Case 7 (Yellow+Red BESS) ---
+    # --- 6B: 2D Combined NPV Sensitivity Surface (Export Tariff x BESS Capex) for Case 7 ---
     exp_grid = [0.15, 0.20, 0.25, 0.30, 0.40]
     bc_grid = [0.65, 0.80, 1.00, 1.30]
     grid_rows = []
@@ -1463,6 +1597,7 @@ def run_v2_study6_economics_regimes(tb33, km_maps: Dict[int, Dict], base_loss_mw
                 tb33.model, tb33.p_load_mw, tb33.q_load_mvar, tb33.pv_profile_pu, tb33.day_weights,
                 tb33.target_pv_mw, allow_pv_scale=True, flex_bus_mask=flex_yr, bess_bus_mask=bess_yr,
                 retail_tariff_24xN=rt24, econ=ec, v0_pu=tb33.v0_pu,
+                min_pv_mw=tb33.base_pv_mw, per_site_curtail=True,
             )
             em7 = _quick_npv_eval(opt7, tb33.p_load_mw, tb33.q_load_mvar, tb33.pv_profile_pu, rt24, ec)
             grid_rows.append({
@@ -1475,15 +1610,15 @@ def run_v2_study6_economics_regimes(tb33, km_maps: Dict[int, Dict], base_loss_mw
                 "C7_IRR_pct": float(em7["irr_pct"]),
             })
 
-    # --- 6C: Parametric Robustness Sweeps (Load Growth, Beta <= 0.80, k=2..6 K-Means, Screening Thresholds) ---
+    # --- 6C: Parametric Robustness Sweeps (Load Growth, Beta, k=2..6 K-Means) ---
     param_rows = []
     ec0 = EconomicParams()
-    # Load growth sweep on Case 7 (Yellow+Red BESS)
     for lg in [-0.10, 0.00, 0.10, 0.20]:
         opt = optimize_network_strategy_socp(
             tb33.model, tb33.p_load_mw * (1.0 + lg), tb33.q_load_mvar * (1.0 + lg), tb33.pv_profile_pu, tb33.day_weights,
             tb33.target_pv_mw, allow_pv_scale=True, flex_bus_mask=flex_yr, bess_bus_mask=bess_yr,
             retail_tariff_24xN=rt24, econ=ec0, v0_pu=tb33.v0_pu,
+            min_pv_mw=tb33.base_pv_mw, per_site_curtail=True,
         )
         em = _quick_npv_eval(opt, tb33.p_load_mw * (1.0 + lg), tb33.q_load_mvar * (1.0 + lg), tb33.pv_profile_pu, rt24, ec0)
         param_rows.append({
@@ -1492,7 +1627,6 @@ def run_v2_study6_economics_regimes(tb33, km_maps: Dict[int, Dict], base_loss_mw
             "F_MCNY": float(opt["obj_wan"] / 100.0), "NPV_MCNY": float(em["npv_wan"] / 100.0),
             "Social_NPV_MCNY": float(em["social_npv_wan"] / 100.0),
         })
-    # Substation reverse limit beta sweep (within DL/T 2041-2025 80% ceiling + unconstrained 1.00 reference)
     for beta_v, blbl in [(0.60, "beta=0.60"), (0.70, "beta=0.70"), (0.80, "beta=0.80 (std)"), (1.00, "beta=1.00 (unlim.)")]:
         m_b = copy.copy(tb33.model)
         m_b.sub_rev_ratio = beta_v
@@ -1500,6 +1634,7 @@ def run_v2_study6_economics_regimes(tb33, km_maps: Dict[int, Dict], base_loss_mw
             m_b, tb33.p_load_mw, tb33.q_load_mvar, tb33.pv_profile_pu, tb33.day_weights,
             tb33.target_pv_mw, allow_pv_scale=True, flex_bus_mask=flex_yr, bess_bus_mask=bess_yr,
             retail_tariff_24xN=rt24, econ=ec0, v0_pu=tb33.v0_pu,
+            min_pv_mw=tb33.base_pv_mw, per_site_curtail=True,
         )
         em = _quick_npv_eval(opt, tb33.p_load_mw, tb33.q_load_mvar, tb33.pv_profile_pu, rt24, ec0)
         param_rows.append({
@@ -1508,7 +1643,6 @@ def run_v2_study6_economics_regimes(tb33, km_maps: Dict[int, Dict], base_loss_mw
             "F_MCNY": float(opt["obj_wan"] / 100.0), "NPV_MCNY": float(em["npv_wan"] / 100.0),
             "Social_NPV_MCNY": float(em["social_npv_wan"] / 100.0),
         })
-    # Full R-matrix K-Means Partition Sensitivity across k = 2..6 (for BOTH Red-only C5 and Yellow+Red C7!)
     for k_val in (2, 3, 4, 5, 6):
         zmap = km_maps[k_val]
         scr = screen_feeder_zones(tb33, tb33.base_pv_mw, zone_map=zmap)
@@ -1527,6 +1661,7 @@ def run_v2_study6_economics_regimes(tb33, km_maps: Dict[int, Dict], base_loss_mw
                 tb33.model, tb33.p_load_mw, tb33.q_load_mvar, tb33.pv_profile_pu, tb33.day_weights,
                 tb33.target_pv_mw, allow_pv_scale=True, flex_bus_mask=fm_p, bess_bus_mask=bmask,
                 retail_tariff_24xN=rt24, econ=ec0, v0_pu=tb33.v0_pu,
+                min_pv_mw=tb33.base_pv_mw, per_site_curtail=True,
             )
             em = _quick_npv_eval(opt, tb33.p_load_mw, tb33.q_load_mvar, tb33.pv_profile_pu, rt24, ec0)
             param_rows.append({
@@ -1535,43 +1670,14 @@ def run_v2_study6_economics_regimes(tb33, km_maps: Dict[int, Dict], base_loss_mw
                 "F_MCNY": float(opt["obj_wan"] / 100.0), "NPV_MCNY": float(em["npv_wan"] / 100.0),
                 "Social_NPV_MCNY": float(em["social_npv_wan"] / 100.0),
             })
-            print(f"  [K-Means {rule_tag:8s} k={k_val}] PV={opt['pv_cap_mw'].sum():.2f}, BESS={opt['bess_e_mwh'].sum():.2f}, F={opt['obj_wan']/100:.3f}M, SocNPV={em['social_npv_wan']/100:.2f}M", flush=True)
+            print(f"  [Raw K-Means {rule_tag:8s} k={k_val}] PV={opt['pv_cap_mw'].sum():.2f}, BESS={opt['bess_e_mwh'].sum():.2f}, CombNPV={em['social_npv_wan']/100:.2f}M", flush=True)
 
-    # Screening Threshold Sensitivity (Yellow U_yel in {1.040, 1.050, 1.060} & loading cutoffs on k=4 automated zones)
-    for u_y, l_y, l_r, tlbl in [
-        (1.040, 0.65, 0.75, "Tight (1.040 / 65% / 75%)"),
-        (1.050, 0.70, 0.80, "Base  (1.050 / 70% / 80%)"),
-        (1.060, 0.75, 0.85, "Loose (1.060 / 75% / 85%)"),
-    ]:
-        zmap4 = km_maps[4]
-        scr_t = screen_feeder_zones(tb33, tb33.base_pv_mw, zone_map=zmap4, u_yel=u_y, ld_yel=l_y, ld_red=l_r)
-        fm_t = np.zeros(N, dtype=bool); bm_t = np.zeros(N, dtype=bool)
-        for z, zd in scr_t["zones"].items():
-            idxs = zmap4[z]
-            if zd["Zone_Grade"] in ("Yellow", "Red"):
-                fm_t[idxs] = all_pv[idxs]
-                bm_t[idxs] = all_pv[idxs]
-        opt = optimize_network_strategy_socp(
-            tb33.model, tb33.p_load_mw, tb33.q_load_mvar, tb33.pv_profile_pu, tb33.day_weights,
-            tb33.target_pv_mw, allow_pv_scale=True, flex_bus_mask=fm_t, bess_bus_mask=bm_t,
-            retail_tariff_24xN=rt24, econ=ec0, v0_pu=tb33.v0_pu,
-        )
-        em = _quick_npv_eval(opt, tb33.p_load_mw, tb33.q_load_mvar, tb33.pv_profile_pu, rt24, ec0)
-        param_rows.append({
-            "Sweep": "Threshold (k=4, C7)", "Setting": tlbl,
-            "PV_MW": float(opt["pv_cap_mw"].sum()), "BESS_MWh": float(opt["bess_e_mwh"].sum()),
-            "F_MCNY": float(opt["obj_wan"] / 100.0), "NPV_MCNY": float(em["npv_wan"] / 100.0),
-            "Social_NPV_MCNY": float(em["social_npv_wan"] / 100.0),
-        })
-        print(f"  [Threshold {tlbl}] PV={opt['pv_cap_mw'].sum():.2f}, BESS={opt['bess_e_mwh'].sum():.2f}, SocNPV={em['social_npv_wan']/100:.2f}M", flush=True)
-
-    # --- 6D: 3 International Tariff Regimes (Case 1, Case 3, Case 4, Case 5, Case 7, Case 6!) ---
+    # --- 6D: 3 Stylized Tariff Archetypes (Brownfield: C3, C3-Zone, C4, C5, C7, C7-AllControl, C6) ---
     FX = 7.20
     ret_A = rt24
     econ_A = EconomicParams()
     pv_A = tb33.pv_profile_pu.copy()
 
-    # Regime B: Duck-Curve Low-Export (NEM 3.0 / Australian archetype — NOT zero-export!)
     t24_B = np.full(24, 1.25)
     for h in (0, 1, 2, 3, 4, 5, 6, 23): t24_B[h] = 1.00
     for h in (10, 11, 12, 13, 14, 15): t24_B[h] = 1.08
@@ -1584,7 +1690,6 @@ def run_v2_study6_economics_regimes(tb33, km_maps: Dict[int, Dict], base_loss_mw
     )
     pv_B = np.clip(tb33.pv_profile_pu * 1.12, 0.0, 0.96)
 
-    # Regime C: Tropical Urban High-Load (ASEAN / Singapore C&I archetype)
     t24_C = np.full(24, 1.55)
     for h in (0, 1, 2, 3, 4, 5, 6, 23): t24_C[h] = 1.37
     for h in (9, 10, 11, 12, 13, 14, 15, 16, 17): t24_C[h] = 1.94
@@ -1599,17 +1704,18 @@ def run_v2_study6_economics_regimes(tb33, km_maps: Dict[int, Dict], base_loss_mw
 
     regime_rows = []
     for rname, rmat, ec, pvp in [
-        ("Regime A: China Post-136 TOU", ret_A, econ_A, pv_A),
-        ("Regime B: Duck-Curve Low-Export", ret_B, econ_B, pv_B),
-        ("Regime C: ASEAN/Singapore Tropical", ret_C, econ_C, pv_C),
+        ("Archetype A: China Post-136 TOU", ret_A, econ_A, pv_A),
+        ("Archetype B: Duck-Curve Low-Export", ret_B, econ_B, pv_B),
+        ("Archetype C: Tropical High-Load C&I", ret_C, econ_C, pv_C),
     ]:
         reg_batch = []
         for cname, fm, bm, fr, acurt in [
-            ("Case 1 (Rigid)", np.zeros(N, dtype=bool), np.zeros(N, dtype=bool), None, False),
             ("Case 3 (Uniform DOE)", all_pv, np.zeros(N, dtype=bool), None, True),
+            ("Case 3-Zone (Yel+Red DOE)", flex_yr, np.zeros(N, dtype=bool), None, True),
             ("Case 4 (Uniform BESS)", all_pv, all_pv, np.where(all_pv, 0.40, 0.0), True),
             ("Case 5 (Red-Only BESS)", flex_yr, bess_red, None, True),
             ("Case 7 (Yellow+Red BESS)", flex_yr, bess_yr, None, True),
+            ("Case 7-AllControl (Y+R BESS)", all_pv, bess_yr, None, True),
             ("Case 6 (Unrestricted Opt)", all_pv, all_pv, None, True),
         ]:
             opt = optimize_network_strategy_socp(
@@ -1617,6 +1723,7 @@ def run_v2_study6_economics_regimes(tb33, km_maps: Dict[int, Dict], base_loss_mw
                 tb33.target_pv_mw, allow_pv_scale=True, flex_bus_mask=fm, bess_bus_mask=bm,
                 retail_tariff_24xN=rmat, fixed_bess_ratio_mwh_per_mw=fr,
                 allow_curtail_when_flex=acurt, max_curtail_ratio=0.05, econ=ec, v0_pu=tb33.v0_pu,
+                min_pv_mw=tb33.base_pv_mw, per_site_curtail=True,
             )
             res = evaluate_strategy_with_ac_verification(
                 cname, cname, opt, _fast_exact_ac33, tb33.p_load_mw, tb33.q_load_mvar, pvp, tb33.day_weights, rmat, ec,
@@ -1640,16 +1747,14 @@ def run_v2_study6_economics_regimes(tb33, km_maps: Dict[int, Dict], base_loss_mw
                 "IRR_pct": m["irr_pct"],
             }
             reg_batch.append(row_r)
-        # Compute incremental Social NPV over zero-BESS Case 3 inside each regime
-        snpv_c3_r = [x["Social_NPV_MUSD"] for x in reg_batch if "Case 3" in x["Strategy"]][0]
+        snpv_c3_r = [x["Social_NPV_MUSD"] for x in reg_batch if x["Strategy"] == "Case 3 (Uniform DOE)"][0]
         ds_c6_r = max([x["Social_NPV_MUSD"] for x in reg_batch if "Case 6" in x["Strategy"]][0] - snpv_c3_r, 1e-6)
         for x in reg_batch:
             x["dSocial_NPV_vs_C3_MUSD"] = x["Social_NPV_MUSD"] - snpv_c3_r
             x["Incr_Share_vs_C6_pct"] = x["dSocial_NPV_vs_C3_MUSD"] / ds_c6_r * 100.0
             print(
-                f"  [{rname:34s} | {x['Strategy']:25s}] PV={x['PV_MW']:.2f}, BESS={x['BESS_MWh']:.2f}, "
-                f"SocNPV=${x['Social_NPV_MUSD']:.2f}M (dC3={x['dSocial_NPV_vs_C3_MUSD']:+.2f}, {x['Incr_Share_vs_C6_pct']:5.1f}% C6), "
-                f"F=${x['Obj_F_MUSD_yr']:.3f}M",
+                f"  [{rname:35s} | {x['Strategy']:27s}] PV={x['PV_MW']:.2f}, BESS={x['BESS_MWh']:.2f}, "
+                f"CombNPV=${x['Social_NPV_MUSD']:.2f}M (dC3={x['dSocial_NPV_vs_C3_MUSD']:+.2f}, {x['Incr_Share_vs_C6_pct']:5.1f}% C6)",
                 flush=True,
             )
             regime_rows.append(x)
@@ -1666,7 +1771,8 @@ def main():
     import pickle
     t_all = time.perf_counter()
     os.makedirs(RESULTS_DIR, exist_ok=True)
-    ckpt_path = os.path.join(RESULTS_DIR, "_v3_stage1.pkl")
+    ckpt1 = os.path.join(RESULTS_DIR, "_v5_stage1.pkl")
+    ckpt2 = os.path.join(RESULTS_DIR, "_v5_stage2.pkl")
     stage = None
     if "--stage" in sys.argv:
         stage = sys.argv[sys.argv.index("--stage") + 1]
@@ -1675,24 +1781,38 @@ def main():
     tb33 = build_ieee33_testbed(v0_pu=1.02)
     tb69 = build_ieee69_testbed(v0_pu=1.03)
 
-    if stage == "2" and os.path.exists(ckpt_path):
-        print(f"Loading V3 Stage 1 checkpoint from {ckpt_path}...", flush=True)
-        with open(ckpt_path, "rb") as f:
+    if stage == "3" and os.path.exists(ckpt2):
+        print(f"Loading V5 Stage 2 checkpoint from {ckpt2}...", flush=True)
+        with open(ckpt2, "rb") as f:
             ck = pickle.load(f)
         s1, s2, s3_33, s3_69, s4, s5, t_s1 = ck["s1"], ck["s2"], ck["s3_33"], ck["s3_69"], ck["s4"], ck["s5"], ck["t_s1"]
+    elif stage == "2" and os.path.exists(ckpt1):
+        print(f"Loading V5 Stage 1 checkpoint from {ckpt1}...", flush=True)
+        with open(ckpt1, "rb") as f:
+            ck = pickle.load(f)
+        s1, s2, s3_33, s3_69, s4, t_s1 = ck["s1"], ck["s2"], ck["s3_33"], ck["s3_69"], ck["s4"], ck["t_s1"]
+        t_lv0 = time.perf_counter()
+        s5 = run_lv_threephase_vuf_audit()
+        t_s1 = t_s1 + float(time.perf_counter() - t_lv0)
+        with open(ckpt2, "wb") as f:
+            pickle.dump({"s1": s1, "s2": s2, "s3_33": s3_33, "s3_69": s3_69, "s4": s4, "s5": s5, "t_s1": t_s1}, f)
+        print(f"\n=== V5 STAGE 2 (STUDY 5 LV) SAVED (CUMULATIVE {t_s1:.1f} s) ===", flush=True)
+        return
     else:
         s1 = run_v2_study1_solver_benchmark(tb33, tb69)
         s2 = run_v2_study2_zone_screening(tb33, tb69)
         s3_33 = run_v2_study3_strategies_on_feeder(tb33, "IEEE 33-bus", econ)
         s3_69 = run_v2_study3_strategies_on_feeder(tb69, "IEEE 69-bus", econ)
         s4 = run_v2_study4_multihour_stochastic(tb33, econ)
-        s5 = run_lv_threephase_vuf_audit()
         t_s1 = float(time.perf_counter() - t_all)
-        with open(ckpt_path, "wb") as f:
-            pickle.dump({"s1": s1, "s2": s2, "s3_33": s3_33, "s3_69": s3_69, "s4": s4, "s5": s5, "t_s1": t_s1}, f)
-        print(f"\n=== V3 STAGE 1 (STUDIES 1-5) SAVED IN {t_s1:.1f} s ===", flush=True)
+        with open(ckpt1, "wb") as f:
+            pickle.dump({"s1": s1, "s2": s2, "s3_33": s3_33, "s3_69": s3_69, "s4": s4, "t_s1": t_s1}, f)
+        print(f"\n=== V5 STAGE 1 (STUDIES 1-4) SAVED IN {t_s1:.1f} s ===", flush=True)
         if stage == "1":
             return
+        t_lv0 = time.perf_counter()
+        s5 = run_lv_threephase_vuf_audit()
+        t_s1 = t_s1 + float(time.perf_counter() - t_lv0)
 
     t_s2_start = time.perf_counter()
     s6 = run_v2_study6_economics_regimes(tb33, s2["_km_maps"], s3_33["base_loss_mwh"])
@@ -1703,6 +1823,7 @@ def main():
     pd.DataFrame(s1["hc_rows"]).to_csv(os.path.join(RESULTS_DIR, "v2_tab2_analytical_hc.csv"), index=False)
     pd.DataFrame(s3_33["rows"]).to_csv(os.path.join(RESULTS_DIR, "v2_tab3_ieee33_10strategies.csv"), index=False)
     pd.DataFrame(s3_69["rows"]).to_csv(os.path.join(RESULTS_DIR, "v2_tab4_ieee69_10strategies.csv"), index=False)
+    pd.DataFrame(s3_33["bus_capacities"] + s3_69["bus_capacities"]).to_csv(os.path.join(RESULTS_DIR, "v5_bus_capacities.csv"), index=False)
     pd.DataFrame(s3_33["marginal_bess"]).to_csv(os.path.join(RESULTS_DIR, "v2_tab4b_marginal_bess_33.csv"), index=False)
     pd.DataFrame(s3_69["marginal_bess"]).to_csv(os.path.join(RESULTS_DIR, "v2_tab4c_marginal_bess_69.csv"), index=False)
     pd.DataFrame(s4["rows"]).to_csv(os.path.join(RESULTS_DIR, "v2_tab5_stochastic_24h.csv"), index=False)
@@ -1733,7 +1854,7 @@ def main():
     res_c5_33 = s3_33["_results_map"]["Case 5 (Red-Only BESS)"]
     res_c7_33 = s3_33["_results_map"]["Case 7 (Yellow+Red BESS)"]
     res_c6_33 = s3_33["_results_map"]["Case 6 (Unrestricted Opt)"]
-    res_c1_33 = s3_33["_results_map"]["Case 1 (Rigid)"]
+    res_c1_33 = s3_33["_results_map"]["Case 1-GF (Rigid, Greenfield)"]
     res_c5_69 = s3_69["_results_map"]["Case 5 (Red-Only BESS)"]
     np.savez(
         os.path.join(RESULTS_DIR, "v2_plot_cache.npz"),
@@ -1744,6 +1865,7 @@ def main():
         c5_33_soc=res_c5_33.soc_mwh,
         c5_33_vm=res_c5_33.ac_vm_pu,
         c5_33_bess_e=res_c5_33.bess_e_bus_mwh,
+        c5_33_pv_cap=res_c5_33.pv_cap_bus_mw,
         c7_33_p_pv=res_c7_33.p_pv_mw,
         c7_33_p_ch=res_c7_33.p_ch_mw,
         c7_33_p_dis=res_c7_33.p_dis_mw,
@@ -1763,9 +1885,10 @@ def main():
         stoch_fb_008=s4["cdf_store"]["0.008"]["fb"],
         stoch_cl_008=s4["cdf_store"]["0.008"]["cl"],
     )
-    if os.path.exists(ckpt_path):
-        os.remove(ckpt_path)
-    print(f"\n=== ALL 6 V3 STUDIES COMPLETED IN {total_rt:.1f} s ===", flush=True)
+    for cp_f in (ckpt1, ckpt2):
+        if os.path.exists(cp_f):
+            os.remove(cp_f)
+    print(f"\n=== ALL 6 V5 STUDIES COMPLETED IN {total_rt:.1f} s ===", flush=True)
 
 
 if __name__ == "__main__":

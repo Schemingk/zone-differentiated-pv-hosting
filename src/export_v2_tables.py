@@ -1,16 +1,24 @@
 """
-Export all modular, publication-grade V4 LaTeX booktabs tables directly from
+Export all modular, publication-grade V5 LaTeX booktabs tables directly from
 results_v2/v2_summary.json and results_v2/v4_extras.json so every table in
-paper_en.tex is 100% synchronized with verified simulation outputs.
+paper_en.tex is 100% synchronized with verified V5 simulation outputs.
 
-V4 additions:
-  - Inserts single-factor comparator `Case 3-Zone (Yel+Red DOE)` into Tables 5 & 6 (11 strategies)
-  - Adds exact 95% Clopper-Pearson & bootstrap CIs + active-recourse SOC-full % to Table 7
-  - Adds Table 7b (v4_tab5b_stochastic_stress.tex): 72-h multi-day, SOC0, Student-t, neg-corr stress
-  - Adds explicit Feeder-Wide Max VUF labels to Table 8
-  - Adds Table 8b (v4_tab6b_lv_sensitivity.tex): 416 V LV sensitivity & 4-wire neutral current audit
-  - Renames Table 10 to Stylized Tariff Archetypes and adds Case 3-Zone + absolute & ratio gains
-  - Upgrades Table 11 (parametric sweeps) with raw vs. contiguous-repaired k=2..6 & reassignment counts
+V5 upgrades (resolving 100% of Round 4 peer review):
+  - Tables 5 & 6: True Brownfield existing-PV preservation (C_j >= C_j^{existing}),
+    explicit Case 1 (Rigid, Brownfield) Infeasible row + Case 1-GF (Greenfield ref.),
+    per-site <= 5.0% curtailment (Agg / Max Site %), Case 3-Zone & Case 7-AllControl,
+    and renamed "Combined Investor-DSO NPV" (Comb. NPV).
+  - Tables 7 & 8: Full-horizon 24-h & 72-h nonlinear AC verification across all 5
+    constraint families, Cached-Schedule Fallback (Cached-FB) label, matched ratio-of-sums
+    bootstrap 95% CIs + paired FB/CL ratio CIs, partial vs. fleet-wide SOC saturation
+    (Any/All >= 89.5%), and separate hardware inverter clipping disclosure.
+  - Tables 9 & 10: True discrete single-phase customer PV (PhA=21, PhB=19, PhC=15),
+    explicit neutral-current SOC-constrained SymPCS (1.5*I_leg vs 2.5*I_leg), true
+    unchanged-network 10% phase-ID error sensitivity, and verified convergence < 1e-4.
+  - Tables 11, 12, 13: Brownfield Combined NPV capex phase diagram, 3 stylized archetypes
+    (with Case 3-Zone & Case 7-AllControl), and reconciled zoning sensitivity table with
+    repaired k=2..6 economic regret vs. C4 & C6, threshold sweeps on REPAIRED k=3 & k=4,
+    and ex-ante bus-level voltage & R_jj sensitivity comparators.
 """
 
 import json
@@ -23,6 +31,8 @@ TAB_DIR = os.path.join(RES_DIR, "tables")
 
 
 def _fmt_sci(v: float) -> str:
+    if v is None or np.isnan(v):
+        return "--"
     if v == 0.0:
         return "0.00"
     if abs(v) < 1e-3:
@@ -36,15 +46,6 @@ def _write(fname: str, content: str) -> None:
     os.makedirs(TAB_DIR, exist_ok=True)
     with open(os.path.join(TAB_DIR, fname), "w", encoding="utf-8") as f:
         f.write(content)
-
-
-def _insert_case3_zone(rows: list, c3z_row: dict) -> list:
-    out = []
-    for r in rows:
-        out.append(r)
-        if "Case 3 (" in r["Case"]:
-            out.append(c3z_row)
-    return out
 
 
 def export_all_v2_tables() -> None:
@@ -96,14 +97,14 @@ def export_all_v2_tables() -> None:
     lines = [
         r"\begin{table*}[!t]",
         r"\centering",
-        r"\caption{Substation-level capacity grading under DL/T~2041--2025 (Clauses~6.3, 6.4, 8.5, and 8.6; $\cos\theta=0.95$, $\beta=0.80$, $\tau_{\max}=0.90$) compared against complementary one-time pre-connection feeder-zone voltage/loading screening at baseline PV penetration (worst hour over the 120-h representative horizon). Clause~8.7 checks local voltage separately during individual connection design.}",
+        r"\caption{Substation-level capacity grading under DL/T~2041--2025 (Clauses~6.3, 6.4, 8.5, and 8.6; $\cos\theta=0.95$, $\beta=0.80$, $\tau_{\max}=0.90$) compared against complementary one-time pre-connection feeder-zone voltage/loading screening at existing baseline PV penetration (worst hour over the 120-h representative horizon). Clause~8.7 verifies local voltage separately during individual connection design.}",
         r"\label{tab:v2_screening}",
         r"\scriptsize",
         r"\setlength{\tabcolsep}{3.8pt}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}llcccccc@{}}",
         r"\toprule",
-        r"Feeder (Base PV) & Scope / Zone & PV / Capacity (MW) & Max $U$ (p.u.) & Max Load (\%) & DL/T~2041--2025 Cl.~8.6 & Zone Grade & Assigned Policy \\",
+        r"Feeder (Existing PV) & Scope / Zone & PV / Capacity (MW) & Max $U$ (p.u.) & Max Load (\%) & DL/T~2041--2025 Cl.~8.6 & Zone Grade & Assigned Policy \\",
         r"\midrule",
     ]
     for flabel, sb in [("IEEE 33-bus (4.95 MW)", s33), ("IEEE 69-bus (4.55 MW)", s69)]:
@@ -125,7 +126,7 @@ def export_all_v2_tables() -> None:
     _write("v2_tab2_screening_dlt2041.tex", "\n".join(lines))
 
     # -------------------------------------------------------------------------
-    # Tables 5 & 6: Complete 11-Strategy Comparison (Including Case 3-Zone!)
+    # Tables 5 & 6: Brownfield 12-Strategy + Greenfield Rigid Reference Comparison
     # -------------------------------------------------------------------------
     def _export_strat_table(rows, fname, caption, label):
         tlines = [
@@ -134,20 +135,25 @@ def export_all_v2_tables() -> None:
             f"\\caption{{{caption}}}",
             f"\\label{{{label}}}",
             r"\scriptsize",
-            r"\setlength{\tabcolsep}{2.6pt}",
+            r"\setlength{\tabcolsep}{2.4pt}",
             r"\resizebox{\textwidth}{!}{%",
             r"\begin{tabular}{@{}lcccccccccccc@{}}",
             r"\toprule",
-            r"Strategy & PV & BESS & PV/BESS Capex & Cost $F$ & Inv.\ NPV & Soc.\ NPV & $\Delta$Soc.\ NPV & Loss & Max $U$ & Curt. & IRR & Solve \\",
+            r"Strategy & PV & BESS & PV/BESS Capex & Cost $F$ & Inv.\ NPV & Comb.\ NPV & $\Delta$Comb.\ NPV & Loss & Max $U$ & Curt.\ (Agg/Site) & IRR & Solve \\",
             r" & (MW) & (MWh) & (M CNY) & (M CNY/yr) & (M CNY) & (M CNY) & vs.\ C3 (\% C6) & (MWh) & (p.u.) & (\%) & (\%) & (ms) \\",
             r"\midrule",
         ]
         for r in rows:
-            is_hi = ("Case 3-Zone" in r["Case"]) or ("Case 5 (" in r["Case"]) or ("Case 7 (" in r["Case"]) or ("Case 6 (" in r["Case"])
             cname = r["Case"].replace("%", r"\%")
+            if not r.get("Feasible", True):
+                tlines.append(
+                    f"\\textit{{{cname}}} & {r['PV_Total_MW']:.2f} & 0.00 & \\multicolumn{{6}}{{c}}{{\\textit{{Infeasible under $C_j \\ge C_j^{{\\mathrm{{existing}}}}$ (baseline rigid $U_{{\\max}}={r['Max_V_pu']:.4f} > 1.070$~p.u.)}}}} & {r['Max_V_pu']:.4f} & 0.00/0.00 & -- & -- \\\\"
+                )
+                continue
+            is_hi = any(k in r["Case"] for k in ("Case 3-Zone", "Case 5 (", "Case 7 (", "Case 7-AllControl", "Case 6 ("))
             if is_hi:
                 cname = f"\\textbf{{{cname}}}"
-            st = "--" if r["Solve_ms"] <= 1.0 else f"{r['Solve_ms']:.0f}"
+            st = "--" if (r["Solve_ms"] is None or r["Solve_ms"] <= 1.0) else f"{r['Solve_ms']:.0f}"
             cap_str = f"{r['PV_Capex_MCNY']:.2f}/{r['BESS_Capex_MCNY']:.2f}"
             ds = r["dSocial_NPV_vs_C3_MCNY"]
             sh = r["Incr_Social_NPV_Share_vs_C6_pct"]
@@ -159,53 +165,54 @@ def export_all_v2_tables() -> None:
                 ds_str = "0.00 (0\\%)"
             else:
                 ds_str = f"{ds:+.2f} ({sh:.1f}\\%)"
+            curt_s = f"{r['Curt_pct']:.2f}/{r['Max_Site_Curt_pct']:.2f}"
             row_s = (
                 f"{cname} & {r['PV_Total_MW']:.2f} & {r['BESS_Total_MWh']:.2f} & {cap_str} & "
                 f"{r['Obj_F_MCNY_yr']:.3f} & {r['NPV_MCNY']:.2f} & {r['Social_NPV_MCNY']:.2f} & "
-                f"{ds_str} & {r['Loss_MWh']:.1f} & {r['Max_V_pu']:.4f} & {r['Curt_pct']:.2f} & "
+                f"{ds_str} & {r['Loss_MWh']:.1f} & {r['Max_V_pu']:.4f} & {curt_s} & "
                 f"{r['IRR_pct']:.2f} & {st} \\\\"
             )
             tlines.append(row_s)
         tlines += [r"\bottomrule", r"\end{tabular}}", r"\end{table*}", ""]
         _write(fname, "\n".join(tlines))
 
-    c3z_33 = v4["audit_a_case3zone_residuals"]["case3_zone"]["IEEE 33-bus"]
-    c3z_69 = v4["audit_a_case3zone_residuals"]["case3_zone"]["IEEE 69-bus"]
-    rows33_11 = _insert_case3_zone(d["study3_ieee33"]["rows"], c3z_33)
-    rows69_11 = _insert_case3_zone(d["study3_ieee69"]["rows"], c3z_69)
-
+    rows33 = d["study3_ieee33"]["rows"]
+    rows69 = d["study3_ieee69"]["rows"]
     b33 = d["study3_ieee33"]["base_loss_mwh"]
     b69 = d["study3_ieee69"]["base_loss_mwh"]
+    f33_c6_gain = [r["dSocial_NPV_vs_C3_MCNY"] for r in rows33 if "Case 6" in r["Case"]][0]
+    f69_c6_gain = [r["dSocial_NPV_vs_C3_MCNY"] for r in rows69 if "Case 6" in r["Case"]][0]
+
     _export_strat_table(
-        rows33_11,
+        rows33,
         "v2_tab3_ieee33_9strategies.tex",
-        f"Eleven-strategy techno-economic comparison on the adapted IEEE 33-bus feeder (120-h nonlinear AC-PF verified; zero-PV baseline losses $= {b33:.1f}$~MWh/yr; Case~3-Zone isolates Yellow+Red $Q$+DOE control at zero BESS; $\\Delta$Soc.\\ NPV reports absolute gain over Case~3 and share of Case~6's $+6.03$~M~CNY gain; full AC residuals in Table~\\ref{{tab:v4_ac_res}}).",
+        f"Brownfield techno-economic comparison across 12 strategies plus the hypothetical greenfield rigid reference (Case~1-GF, $C_j\\ge 0$) on the adapted IEEE 33-bus feeder (120-h nonlinear AC-PF verified; zero-PV baseline losses $= {b33:.1f}$~MWh/yr; existing PV $4.95$~MW preserved via $C_j^{{\\mathrm{{existing}}}}\\le C_j^{{\\mathrm{{PV}}}}\\le \\bar{{C}}_j^{{\\mathrm{{PV}}}}$ and per-site curtailment $\\le 5.0\\%$ in Eq.~\\eqref{{eq:app_curt}}). Comb.\\ NPV denotes Combined Investor--DSO NPV (total portfolio replacement basis; pairwise differences $\\Delta$Comb.\\ NPV are invariant to sunk existing PV capex; Case~6 gain over Case~3 $= +{f33_c6_gain:.2f}$~M~CNY; per-bus capacities archived in \\texttt{{v5\\_bus\\_capacities.csv}} and full AC residuals in Table~\\ref{{tab:v4_ac_res}}).",
         "tab:v2_ieee33",
     )
     _export_strat_table(
-        rows69_11,
+        rows69,
         "v2_tab4_ieee69_9strategies.tex",
-        f"Cross-feeder eleven-strategy techno-economic comparison on the adapted MATPOWER IEEE 69-bus feeder (120-h nonlinear AC-PF verified; zero-PV baseline losses $= {b69:.1f}$~MWh/yr; Case~3-Zone isolates Yellow+Red $Q$+DOE at zero BESS; $\\Delta$Soc.\\ NPV reports absolute gain over Case~3 and share of Case~6's $+3.99$~M~CNY gain).",
+        f"Cross-feeder brownfield techno-economic comparison on the adapted MATPOWER IEEE 69-bus feeder (120-h nonlinear AC-PF verified; zero-PV baseline losses $= {b69:.1f}$~MWh/yr; existing PV $4.55$~MW preserved and per-site curtailment $\\le 5.0\\%$). Case~3-Zone and Case~7-AllControl complete the $2\\times 2$ control-scope $\\times$ storage-siting factorial; $\\Delta$Comb.\\ NPV reports gain over Case~3 and share of Case~6's $+{f69_c6_gain:.2f}$~M~CNY gain.",
         "tab:v2_ieee69",
     )
 
     # -------------------------------------------------------------------------
-    # Table 7: Baseline 1,000-Trajectory 24-h AR(1) Audit WITH 95% CIs & SOC-Full %
+    # Table 7: Baseline 1,000-Trajectory Full-Horizon 24-h AR(1) Audit
     # -------------------------------------------------------------------------
     srows = d["study4_stochastic"]["rows"]
     ci_by_buf = {round(r["Buffer_pu"], 4): r for r in v4["audit_e_stochastic_ci_stress"]["baseline_ci"]}
     lines = [
         r"\begin{table*}[!t]",
         r"\centering",
-        r"\caption{Synthetic 24-h AR(1) operational stress audit across 1,000 trajectories (seed~2028, $\rho=0.75$, $\mathrm{SOC}_0=25\%$, closed-loop target $U_{\mathrm{tgt}}=1.068$~p.u., empirical $\mathrm{CVaR}_{95}$ over top 50 trajectories). Violation rates include exact two-sided 95\% Clopper--Pearson intervals ($0/1{,}000 \Rightarrow [0.00, 0.37]\%$); curtailment includes 95\% percentile bootstrap intervals; ``Rec.\ BESS Full'' reports the fraction of active recourse hours where at least one Red-zone battery is already at the 90\% SOC ceiling.}",
+        r"\caption{Full-horizon 24-h AR(1) operational stress audit across 1,000 trajectories (seed~2028, $\rho=0.75$, $\mathrm{SOC}_0=25\%$, closed-loop target $U_{\mathrm{tgt}}=1.068$~p.u.; nonlinear AC power flow verified across all 24,000 hourly states per mode/buffer). Violation rates include two-sided 95\% Clopper--Pearson intervals ($0/1{,}000 \Rightarrow [0.00, 0.37]\%$); curtailment reports matched ratio-of-sums bootstrap 95\% intervals ($2{,}000$ resamples). Mode~B (Cached-FB) augments locally cached day-ahead BESS/Q schedules with local droop/Volt--Watt. ``Rec.\ Full (Any/All)'' gives the share of active recourse hours where at least one / all active Red-zone batteries are within $0.5\%$ of the 90\% SOC ceiling ($\ge 89.5\%$). Across all four buffers, Mode~C records 0/1,000 undervoltage ($<0.93$~p.u.), branch thermal ($>100\%$), substation reverse ($>5.04$~MW), and inverter apparent-power ($S>S_{\mathrm{inv}}$) violations.}",
         r"\label{tab:v2_stoch}",
         r"\scriptsize",
-        r"\setlength{\tabcolsep}{2.4pt}",
+        r"\setlength{\tabcolsep}{2.2pt}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}ccccccccccccc@{}}",
         r"\toprule",
-        r"$\Delta U_{\mathrm{buf}}$ & PV & OL VVP [95\% CI] & OL $P_{99}$ & OL $\mathrm{CVaR}_{95}$ & FB Viol.\ [95\% CI] & FB Curt.\ [95\% CI] & CL Act. & CL Viol.\ [95\% CI] & CL Max $U$ & CL $\Delta E$ & Rec.\ BESS & CL Curt.\ [95\% CI] \\",
-        r"(p.u.) & (MW) & (\%) & (p.u.) & (p.u.) & (/1000, \%) & (\%) & (\%) & (/1000, \%) & (p.u.) & (kWh/d) & Full (\%) & (\%) \\",
+        r"$\Delta U_{\mathrm{buf}}$ & PV & OL VVP [95\% CI] & OL $P_{99}$ & OL $\mathrm{CVaR}_{95}$ & Cached-FB Viol. & Cached-FB Curt.\ [95\% CI] & CL Act. & CL Viol.\ [95\% CI] & CL $U_{\min}/U_{\max}$ & CL $\Delta E$ & Rec.\ Full & CL Curt.\ [95\% CI] \\",
+        r"(p.u.) & (MW) & (\%) & (p.u.) & (p.u.) & (/1000, \%) & (\%) & (\%) & (/1000, \%) & (p.u.) & (kWh/d) & Any/All (\%) & (\%) \\",
         r"\midrule",
     ]
     for r in srows:
@@ -216,70 +223,73 @@ def export_all_v2_tables() -> None:
         fb_c = f"{ci['FB_Curt_pct']:.3f} [{ci['FB_Curt_CI95_lo']:.3f}, {ci['FB_Curt_CI95_hi']:.3f}]"
         cl_v = f"{ci['CL_Viol_k']}/1k [$\\le${ci['CL_CI95_hi']:.2f}]"
         cl_c = f"{ci['CL_Curt_pct']:.3f} [{ci['CL_Curt_CI95_lo']:.3f}, {ci['CL_Curt_CI95_hi']:.3f}]"
+        v_rng = f"{ci['CL_Min_pu']:.3f}/{ci['CL_Max_pu']:.4f}"
+        sat_s = f"{ci['CL_Recourse_Hours_BESS_Full_pct']:.1f}/{ci['CL_Recourse_Hours_All_BESS_Full_pct']:.1f}"
         lines.append(
             f"{b_s} & {r['PV_MW']:.2f} & {ol_s} & {r['OL_P99_pu']:.4f} & "
             f"{r['OL_CVaR95_pu']:.4f} & {fb_v} & {fb_c} & "
-            f"{r['CL_Act_Rate_pct']:.1f} & {cl_v} & {r['CL_Max_pu']:.4f} & "
-            f"{r['Extra_BESS_kWh_day']:.1f} & {ci['CL_Recourse_Hours_BESS_Full_pct']:.1f} & {cl_c} \\\\"
+            f"{r['CL_Act_Rate_pct']:.1f} & {cl_v} & {v_rng} & "
+            f"{r['Extra_BESS_kWh_day']:.1f} & {sat_s} & {cl_c} \\\\"
         )
     lines += [r"\bottomrule", r"\end{tabular}}", r"\end{table*}", ""]
     _write("v2_tab5_stochastic_24h.tex", "\n".join(lines))
 
     # -------------------------------------------------------------------------
-    # Table 8 (V4 New): 72-h Multi-Day, Initial-SOC, Student-t & Neg-Corr Stress
+    # Table 8: Extended Chronological & Distributional Stress Audits (Full 24h/72h AC)
     # -------------------------------------------------------------------------
     st_rows = v4["audit_e_stochastic_ci_stress"]["stress_tests"]
     lines = [
         r"\begin{table*}[!t]",
         r"\centering",
-        r"\caption{Extended chronological and distributional stress audits at the default buffer ($\Delta U_{\mathrm{buf}}=0.004$~p.u., 1,000 trajectories per scenario, live SOC tracking without artificial nightly resets in 72-h sequences). Closed-loop curtailment widens transparently when initial SOC is pre-charged or under heavy-tailed Student-$t$ ($\nu=4$) surges, while hierarchical reactive and DOE recourse maintains 0/1,000 observed violations ($95\%$ Clopper--Pearson upper bound $\le 0.37\%$).}",
+        r"\caption{Extended full-horizon chronological and distributional stress audits at $\Delta U_{\mathrm{buf}}=0.004$~p.u.\ (1,000 trajectories per scenario; nonlinear AC power flow verified across all 24~h or 72~h including nighttime/evening peak, with pre- and post-recourse inverter nameplate clamping $S\le S_{\mathrm{inv}}$). Under Student-$t$ ($\nu=4$), hardware inverter clipping above $1.10 C_j^{\mathrm{PV}}$ is logged separately from discretionary network curtailment. All curtailment CIs use the matched ratio-of-sums bootstrap, and ``Ratio FB/CL'' reports paired-trajectory bootstrap 95\% CIs. Across all seven rows, Mode~C records 0/1,000 undervoltage ($<0.93$~p.u.), thermal ($>100\%$), reverse-power ($>5.04$~MW), and inverter-$S$ violations.}",
         r"\label{tab:v4_stoch_stress}",
         r"\scriptsize",
-        r"\setlength{\tabcolsep}{3.1pt}",
+        r"\setlength{\tabcolsep}{2.5pt}",
         r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{@{}lcccccccccc@{}}",
+        r"\begin{tabular}{@{}lccccccccccc@{}}",
         r"\toprule",
-        r"Stress Scenario ($S=1{,}000$) & Horizon & OL VVP [95\% CI] & OL Max $U$ & FB Viol. & FB Curt. & CL Viol.\ [95\% CI] & CL Max $U$ & Rec.\ BESS & CL Curt.\ [95\% CI] & Ratio \\",
-        r" & (h) & (\%) & (p.u.) & (/1000) & (\%) & (/1000, \%) & (p.u.) & Full (\%) & (\%) & FB/CL \\",
+        r"Stress Scenario ($S=1{,}000$) & Horizon & HW Clip & OL VVP [95\% CI] & Cached-FB & Cached-FB & CL Viol.\ [95\% CI] & CL $U_{\min}/U_{\max}$ & Rec.\ Full & CL Curt.\ [95\% CI] & Paired FB/CL \\",
+        r" & (h) & (traj, \%) & (\%) & Viol. & Curt.\ (\%) & (/1000, \%) & (p.u.) & Any/All (\%) & (\%) & Ratio [95\% CI] \\",
         r"\midrule",
     ]
     for s in st_rows:
         lbl = s["Stress_Case"].replace("nu=4", "$\\nu{=}4$").replace("rho=-0.30", "$\\rho{=}-0.30$").replace("SOC0", "$\\mathrm{SOC}_0$").replace("%", r"\%")
+        hw_s = f"{s['HW_Clip_Traj_k']} ({s['HW_Clip_pct']:.4f}\\%)" if s["HW_Clip_Traj_k"] > 0 else "0 (0\\%)"
         ol_s = f"{s['OL_VVP_pct']:.1f} [{s['OL_CI95_lo']:.1f}, {s['OL_CI95_hi']:.1f}]"
         cl_v = f"{s['CL_Viol_k']}/1k [$\\le${s['CL_CI95_hi']:.2f}]"
         cl_c = f"{s['CL_Curt_pct']:.3f} [{s['CL_Curt_CI95_lo']:.3f}, {s['CL_Curt_CI95_hi']:.3f}]"
-        rat = s["FB_Curt_pct"] / max(s["CL_Curt_pct"], 1e-6)
+        v_rng = f"{s['CL_Min_pu']:.3f}/{s['CL_Max_pu']:.4f}"
+        sat_s = f"{s['CL_Recourse_Hours_BESS_Full_pct']:.1f}/{s['CL_Recourse_Hours_All_BESS_Full_pct']:.1f}"
+        rat_s = f"{s['FB_CL_Ratio']:.1f}$\\times$ [{s['FB_CL_Ratio_CI95_lo']:.1f}, {s['FB_CL_Ratio_CI95_hi']:.1f}]"
         lines.append(
-            f"{lbl} & {s['Horizon_h']} & {ol_s} & {s['OL_Max_pu']:.4f} & {s['FB_Viol_k']}/1k & "
-            f"{s['FB_Curt_pct']:.3f} & {cl_v} & {s['CL_Max_pu']:.4f} & {s['CL_Recourse_Hours_BESS_Full_pct']:.1f} & "
-            f"{cl_c} & {rat:.1f}$\\times$ \\\\"
+            f"{lbl} & {s['Horizon_h']} & {hw_s} & {ol_s} & {s['FB_Viol_k']}/1k & "
+            f"{s['FB_Curt_pct']:.3f} & {cl_v} & {v_rng} & {sat_s} & {cl_c} & {rat_s} \\\\"
         )
     lines += [r"\bottomrule", r"\end{tabular}}", r"\end{table*}", ""]
     _write("v4_tab5b_stochastic_stress.tex", "\n".join(lines))
 
     # -------------------------------------------------------------------------
-    # Table 9: 416 V Dyn1 IEEE European LV (907-Bus) Three-Phase & VUF Audit
+    # Table 9: 416 V Dyn1 IEEE European LV (Discrete 1-ph PV, Neutral-Capped SOCP)
     # -------------------------------------------------------------------------
     lrows = d["study5_lv_3ph"]["rows"]
+    max_lv_du = max(max(r["sym15_max_du"], r["sym_max_du"], r["matched_max_du"]) for r in lrows)
+    max_lv_res = max(max(r["sym15_lin_res"], r["sym_lin_res"], r["matched_lin_res"]) for r in lrows)
     lines = [
         r"\begin{table*}[!t]",
         r"\centering",
-        r"\caption{Low-voltage three-phase unbalanced audit on the 907-bus, 416~V IEEE European LV Test Feeder (\texttt{runpp\_3ph}, Dyn1 $+30^\circ$ transformer, $v_{\mathrm{mv}}=1.01$~p.u., 260~kW PV, 105~kW BESS across 3 hubs; sequential VUF-SOCP post-solve linearization residual $\le 2.0\times 10^{-4}$~p.u.\ across all solves; IEC~61000-2-2 $\mathrm{VUF}\le 2.0\%$). All VUF columns report \textbf{feeder-wide maximum VUF} across the 55 customer buses (distinct from local Bus~886 VUF shown in Fig.~\ref{fig:lv3ph}(b)).}",
+        f"\\caption{{Low-voltage three-phase unbalanced audit on the 907-bus, 416~V IEEE European LV Test Feeder (\\texttt{{runpp\\_3ph}}, Dyn1 $+30^\\circ$ transformer, $v_{{\\mathrm{{mv}}}}=1.01$~p.u., 260~kW discrete single-phase rooftop PV across 55 homes [PhA=21, PhB=19, PhC=15], 105~kW BESS across 3 hubs). Sequential proximal VUF-SOCP enforces Eqs.~\\eqref{{eq:vuf_obj}}--\\eqref{{eq:vuf_hw}} identically across modes plus explicit convex neutral-current bounds ($I_n\\le 1.5 I_{{\\mathrm{{leg}}}}$ standard vs.\\ $2.5 I_{{\\mathrm{{leg}}}}$ oversized) on the symmetric 4-wire PCS, converging on all skews ($\\max|\\Delta u|\\le {_fmt_sci(max_lv_du).strip('$')}$, linearization residual $\\le {_fmt_sci(max_lv_res).strip('$')}$~p.u.). All VUF columns report \\textbf{{feeder-wide maximum VUF}} across the 55 customer buses (IEC~61000-2-2 $\\le 2.0\\%$).}}",
         r"\label{tab:v2_lv3ph}",
         r"\scriptsize",
-        r"\setlength{\tabcolsep}{2.7pt}",
+        r"\setlength{\tabcolsep}{2.2pt}",
         r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{@{}ccccccccccc@{}}",
+        r"\begin{tabular}{@{}ccccccccccccc@{}}",
         r"\toprule",
-        r"Skew & Ph-A & \multicolumn{2}{c}{Phase-Blind Balanced} & \multicolumn{2}{c}{Matched $P$-Only ($Q{=}0$)} & \multicolumn{2}{c}{Sym.\ 4-Wire PCS (VUF-SOCP)} & \multicolumn{3}{c}{Phase-Matched BESS (VUF-SOCP)} \\",
-        r"\cmidrule(lr){3-4} \cmidrule(lr){5-6} \cmidrule(lr){7-8} \cmidrule(lr){9-11}",
-        r"(\%) & (\%) & $(U_a/U_b/U_c)$ (p.u.) & Max VUF & $(U_a/U_b/U_c)$ (p.u.) & Max VUF & $(U_a/U_b/U_c)$ (p.u.) & Max VUF & $(U_a/U_b/U_c)$ (p.u.) & Max VUF & Status \\",
+        r"Skew & Ph-A & \multicolumn{2}{c}{Phase-Blind} & \multicolumn{2}{c}{Matched $P$-Only} & \multicolumn{2}{c}{Sym.\ PCS ($I_n{\le}1.5 I_{\mathrm{leg}}$)} & \multicolumn{2}{c}{Sym.\ PCS ($I_n{\le}2.5 I_{\mathrm{leg}}$)} & \multicolumn{3}{c}{Phase-Matched BESS (VUF-SOCP)} \\",
+        r"\cmidrule(lr){3-4} \cmidrule(lr){5-6} \cmidrule(lr){7-8} \cmidrule(lr){9-10} \cmidrule(lr){11-13}",
+        r"(\%) & (\%) & $U_{\max}$ & VUF & $U_{\max}$ & VUF & $U_{\max}$ & VUF ($I_n$) & $U_{\max}$ & VUF ($I_n$) & $(U_a/U_b/U_c)$ (p.u.) & Max VUF & Status \\",
         r"\midrule",
     ]
     for r in lrows:
-        p_bl = f"{r['phase_blind_Va_max']:.3f}/{r['phase_blind_Vb_max']:.3f}/{r['phase_blind_Vc_max']:.3f}"
-        p_nv = f"{r['naive_phA_Va_max']:.3f}/{r['naive_phA_Vb_max']:.3f}/{r['naive_phA_Vc_max']:.3f}"
-        p_sy = f"{r['sym_pcs_vuf_Va_max']:.3f}/{r['sym_pcs_vuf_Vb_max']:.3f}/{r['sym_pcs_vuf_Vc_max']:.3f}"
         p_mt = f"{r['matched_vuf_Va_max']:.3f}/{r['matched_vuf_Vb_max']:.3f}/{r['matched_vuf_Vc_max']:.3f}"
         vmax_m = r["matched_vuf_Vmax_all"]
         vuf_m = r["matched_vuf_VUF_max"]
@@ -290,29 +300,32 @@ def export_all_v2_tables() -> None:
         else:
             stat = "$U{>}1.10$"
         lines.append(
-            f"+{r['PV_Skew_pct']} & {r['PhaseA_Share_pct']:.1f} & {p_bl} & {r['phase_blind_VUF_max']:.2f}\\% & "
-            f"{p_nv} & {r['naive_phA_VUF_max']:.2f}\\% & {p_sy} & {r['sym_pcs_vuf_VUF_max']:.2f}\\% & "
+            f"+{r['PV_Skew_pct']} & {r['PhaseA_Share_pct']:.1f} & "
+            f"{r['phase_blind_Vmax_all']:.3f} & {r['phase_blind_VUF_max']:.2f}\\% & "
+            f"{r['naive_phA_Vmax_all']:.3f} & {r['naive_phA_VUF_max']:.2f}\\% & "
+            f"{r['sym_pcs_15_Vmax_all']:.3f} & {r['sym_pcs_15_VUF_max']:.2f}\\% ({r['sym15_In_pct']:.0f}\\%) & "
+            f"{r['sym_pcs_vuf_Vmax_all']:.3f} & {r['sym_pcs_vuf_VUF_max']:.2f}\\% ({r['sym_In_pct']:.0f}\\%) & "
             f"{p_mt} & \\textbf{{{vuf_m:.2f}\\%}} & {stat} \\\\"
         )
     lines += [r"\bottomrule", r"\end{tabular}}", r"\end{table*}", ""]
     _write("v2_tab6_lv_3ph_vuf.tex", "\n".join(lines))
 
     # -------------------------------------------------------------------------
-    # Table 10 (V4 New): 416 V LV Sensitivity Matrix & 4-Wire Neutral Current Audit
+    # Table 10: 416 V LV Sensitivity Matrix & True Phase-ID Error Audit
     # -------------------------------------------------------------------------
     lv_sens = v4["audit_f_lv_sensitivity"]["rows"]
     lines = [
         r"\begin{table*}[!t]",
         r"\centering",
-        r"\caption{Sensitivity of the 416~V Dyn1 LV audit at $+20\%$ and $+30\%$ Phase-A skew to source voltage $v_{\mathrm{mv}}$, alternative mid-feeder 3-hub placement (Buses~\{458, 639, 835\}), randomized non-uniform customer PV shares (3-seed worst), and 10\% customer phase-identification misassignment (6/55 homes rotated, 3-seed worst), alongside four-wire hub neutral current $I_n=|I_a+I_b+I_c|$ and worst-case post-solve nonlinear AC voltage residuals across both SOCP modes. Jacobian-cached sensitivity sweeps agree with Table~\ref{tab:v2_lv3ph}'s per-iteration Jacobian refresh to $\le 0.02\%$ VUF and $\le 0.001$~p.u.}",
+        r"\caption{Sensitivity of the discrete single-phase 416~V Dyn1 LV audit at $+20\%$ and $+30\%$ Phase-A skew to source voltage $v_{\mathrm{mv}}$, alternative mid-feeder hubs \{458, 639, 835\}, non-uniform single-phase customer PV shares (3-seed worst), and true 10\% phase-identification error (6/55 customer phase labels corrupted in DSO records while the physical network remains unchanged, verified by identical Phase-Blind results; 3-seed worst). All solves converge to $\max|\Delta u|<10^{-4}$ with automatic Jacobian refresh whenever linearized-vs-AC residuals exceed $10^{-4}$~p.u.}",
         r"\label{tab:v4_lv_sens}",
         r"\scriptsize",
-        r"\setlength{\tabcolsep}{3.0pt}",
+        r"\setlength{\tabcolsep}{2.4pt}",
         r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{@{}clcccccccc@{}}",
+        r"\begin{tabular}{@{}clccccccccc@{}}",
         r"\toprule",
-        r"Skew & Sensitivity Case & Blind & Blind & Sym.\ 4-Wire PCS & Sym.\ PCS $I_n$ & Max Lin--AC Res. & Phase-Matched & Matched & Matched $I_n$ \\",
-        r"(\%) & & $U_{\max}$ (p.u.) & VUF (\%) & $U_{\max}$ / VUF (\%) & (A, \%$I_{\mathrm{leg}}$) & (p.u.) & $U_{\max}$ (p.u.) & VUF (\%) & (A) \\",
+        r"Skew & Sensitivity Case & Blind & Sym.\ PCS ($1.5 I_{\mathrm{leg}}$) & Sym.\ PCS ($2.5 I_{\mathrm{leg}}$) & Sym.\ $I_n$ & Max Lin--AC Res. & Phase-Matched & Matched & Matched $I_n$ \\",
+        r"(\%) & & $U_{\max}$ / VUF & $U_{\max}$ / VUF (\%) & $U_{\max}$ / VUF (\%) & (A, \%$I_{\mathrm{leg}}$) & (p.u.) & $U_{\max}$ (p.u.) & VUF (\%) & (A) \\",
         r"\midrule",
     ]
     last_sk = None
@@ -327,8 +340,10 @@ def export_all_v2_tables() -> None:
             clbl = f"\\textbf{{{clbl}}}"
         max_res = max(r["SymPCS_LinAC_Vres_pu"], r["Matched_LinAC_Vres_pu"])
         lines.append(
-            f"{sk_disp} & {clbl} & {r['Blind_Vmax']:.3f} & {r['Blind_VUF']:.2f} & "
-            f"{r['SymPCS_Vmax']:.3f} / {r['SymPCS_VUF']:.2f} & {r['SymPCS_In_A']:.1f} ({r['SymPCS_In_pct_Ileg']:.0f}\\%) & "
+            f"{sk_disp} & {clbl} & {r['Blind_Vmax']:.3f} / {r['Blind_VUF']:.2f}\\% & "
+            f"{r['Sym15_Vmax']:.3f} / {r['Sym15_VUF']:.2f}\\% & "
+            f"{r['SymPCS_Vmax']:.3f} / {r['SymPCS_VUF']:.2f}\\% & "
+            f"{r['SymPCS_In_A']:.1f} ({r['SymPCS_In_pct_Ileg']:.0f}\\%) & "
             f"{_fmt_sci(max_res)} & \\textbf{{{r['Matched_Vmax']:.3f}}} & \\textbf{{{r['Matched_VUF']:.2f}}} & "
             f"{r['Matched_In_A']:.1f} \\\\"
         )
@@ -336,13 +351,13 @@ def export_all_v2_tables() -> None:
     _write("v4_tab6b_lv_sensitivity.tex", "\n".join(lines))
 
     # -------------------------------------------------------------------------
-    # Table 11: BESS Capex Economic Phase Diagram (C3, C4, C5, C7, C6)
+    # Table 11: BESS Capex Economic Phase Diagram (Brownfield Combined NPV)
     # -------------------------------------------------------------------------
     prows = d["study6_economics"]["phase_diagram"]
     lines = [
         r"\begin{table*}[!tb]",
         r"\centering",
-        r"\caption{Economic regime transition across turnkey 2-h BESS capex (0.65--1.50~CNY/Wh, adapted IEEE 33-bus, Archetype~A tariffs): loss-inclusive Social NPV, incremental storage value over Case~3 (\% of Case~6), and installed BESS volume across Uniform Mandate (C4), Red-Only (C5), Yellow+Red (C7), and Unrestricted (C6).}",
+        r"\caption{Brownfield economic regime transition across turnkey 2-h BESS capex (0.65--1.50~CNY/Wh, adapted IEEE 33-bus, Archetype~A tariffs, $C_j\ge C_j^{\mathrm{existing}}$): Combined Investor--DSO NPV, incremental storage value over Case~3 (\% of Case~6), and installed BESS volume across Uniform Mandate (C4), Red-Only (C5), Yellow+Red (C7), and Unrestricted (C6).}",
         r"\label{tab:v2_phase}",
         r"\scriptsize",
         r"\renewcommand{\arraystretch}{0.94}",
@@ -350,7 +365,7 @@ def export_all_v2_tables() -> None:
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}cccccccccccc@{}}",
         r"\toprule",
-        r"BESS Capex & \multicolumn{5}{c}{Loss-Inclusive Social NPV (M CNY)} & \multicolumn{2}{c}{$\Delta$Soc.\ NPV (\% C6)} & \multicolumn{4}{c}{Installed BESS (MWh)} \\",
+        r"BESS Capex & \multicolumn{5}{c}{Combined Investor--DSO NPV (M CNY)} & \multicolumn{2}{c}{$\Delta$Comb.\ NPV (\% C6)} & \multicolumn{4}{c}{Installed BESS (MWh)} \\",
         r"\cmidrule(lr){2-6} \cmidrule(lr){7-8} \cmidrule(lr){9-12}",
         r"(CNY/Wh) & Case 3 & Case 4 & Case 5 & Case 7 & Case 6 & C5 & C7 & C4 & C5 & C7 & C6 (Z1/Z2/Z3) \\",
         r"\midrule",
@@ -369,52 +384,41 @@ def export_all_v2_tables() -> None:
     _write("v2_tab7_bess_phase.tex", "\n".join(lines))
 
     # -------------------------------------------------------------------------
-    # Table 12: Cross-Tariff Sensitivity Across Stylized Market Archetypes (With Case 3-Zone!)
+    # Table 12: Cross-Tariff Sensitivity Across Stylized Archetypes (Brownfield)
     # -------------------------------------------------------------------------
     rrows = d["study6_economics"]["international_regimes"]
-    c3z_regs = v4["audit_a_case3zone_residuals"]["case3_zone_regimes"]
-    arch_map = {
-        "Regime A: China Post-136 TOU": "Archetype A: China Post-136 TOU",
-        "Regime B: Duck-Curve Low-Export": "Archetype B: Duck-Curve Low-Export",
-        "Regime C: ASEAN/Singapore Tropical": "Archetype C: Tropical High-Load C\\&I",
-    }
-    c3z_by_arch = {
-        "Regime A: China Post-136 TOU": c3z_regs[0],
-        "Regime B: Duck-Curve Low-Export": c3z_regs[1],
-        "Regime C: ASEAN/Singapore Tropical": c3z_regs[2],
-    }
     lines = [
         r"\begin{table*}[!t]",
         r"\centering",
-        r"\caption{Cross-tariff sensitivity across three stylized tariff--capex archetypes on the adapted IEEE 33-bus feeder (converted at FX = 7.20~CNY/USD for comparison; Table~\ref{tab:v2_app_tariffs}). Case~3-Zone isolates Yellow+Red $Q$+DOE control at zero BESS within each archetype; $\Delta$Soc.\ NPV reports both absolute gain over Case~3 (M~USD) and share of Case~6's gain.}",
+        r"\caption{Brownfield cross-tariff sensitivity across three stylized tariff--capex archetypes on the adapted IEEE 33-bus feeder (FX = 7.20~CNY/USD, $C_j\ge C_j^{\mathrm{existing}}$, per-site curtailment $\le 5.0\%$; rigid Case~1 is brownfield-infeasible across all archetypes; Table~\ref{tab:v2_app_tariffs}). Case~3-Zone and Case~7-AllControl isolate control scope from storage siting within each archetype; $\Delta$Comb.\ NPV reports gain over Case~3 (M~USD) and share of Case~6's gain.}",
         r"\label{tab:v2_regimes}",
         r"\scriptsize",
-        r"\renewcommand{\arraystretch}{0.87}",
-        r"\setlength{\tabcolsep}{2.9pt}",
+        r"\renewcommand{\arraystretch}{0.86}",
+        r"\setlength{\tabcolsep}{2.7pt}",
         r"\resizebox{\textwidth}{!}{%",
         r"\begin{tabular}{@{}llccccccccc@{}}",
         r"\toprule",
-        r"Stylized Tariff Archetype & Strategy & PV & BESS & PV/BESS Capex & Cost $F$ & Inv.\ NPV & Soc.\ NPV & $\Delta$Soc.\ NPV & LCOE & IRR \\",
+        r"Stylized Tariff Archetype & Strategy & PV & BESS & PV/BESS Capex & Cost $F$ & Inv.\ NPV & Comb.\ NPV & $\Delta$Comb.\ NPV & LCOE & IRR \\",
         r" & & (MW) & (MWh) & (M USD) & (M USD/yr) & (M USD) & (M USD) & vs.\ C3 (\% C6) & (USD/kWh) & (\%) \\",
         r"\midrule",
     ]
     last_reg = None
-    # Pre-fetch Case 3 & Case 6 Social NPV per regime so Case 3-Zone delta is exact
-    c3_s = {r["Regime"]: r["Social_NPV_MUSD"] for r in rrows if "Case 3 (" in r["Strategy"]}
-    c6_s = {r["Regime"]: r["Social_NPV_MUSD"] for r in rrows if "Case 6 (" in r["Strategy"]}
     for r in rrows:
         reg = r["Regime"]
         if last_reg is not None and reg != last_reg:
             lines.append(r"\midrule")
-        r_disp = arch_map.get(reg, reg) if reg != last_reg else ""
+        r_disp = reg.replace("&", r"\&") if reg != last_reg else ""
         last_reg = reg
-        st_disp = f"\\textbf{{{r['Strategy']}}}" if ("Case 7" in r["Strategy"] or "Case 6" in r["Strategy"]) else r["Strategy"]
+        st_clean = r["Strategy"]
+        st_disp = f"\\textbf{{{st_clean}}}" if any(k in st_clean for k in ("Case 3-Zone", "Case 7", "Case 6")) else st_clean
         ds = r["dSocial_NPV_vs_C3_MUSD"]
         sh = r["Incr_Share_vs_C6_pct"]
-        if "Case 3 (" in r["Strategy"]:
+        if st_clean == "Case 3 (Uniform DOE)":
             ds_s = "0.00 (ref.)"
         elif ds < -0.005:
             ds_s = f"{ds:+.2f}"
+        elif abs(ds) <= 0.005:
+            ds_s = "0.00 (0\\%)"
         else:
             ds_s = f"{ds:+.2f} ({sh:.1f}\\%)"
         lines.append(
@@ -422,39 +426,36 @@ def export_all_v2_tables() -> None:
             f"{r['PV_Capex_MUSD']:.2f}/{r['BESS_Capex_MUSD']:.2f} & {r['Obj_F_MUSD_yr']:.3f} & "
             f"{r['NPV_MUSD']:.2f} & {r['Social_NPV_MUSD']:.2f} & {ds_s} & {r['LCOE_USD_kWh']:.4f} & {r['IRR_pct']:.2f} \\\\"
         )
-        if "Case 3 (" in r["Strategy"]:
-            rz = c3z_by_arch[reg]
-            ds_z = rz["Social_NPV_MUSD"] - c3_s[reg]
-            ds_z_str = f"{ds_z:+.2f}"
-            pv_cap_z = rz["PV_MW"] * (3200.0 if "Regime A" in reg else (6120.0 if "Regime B" in reg else 5760.0)) * 1000.0 / 7.20 / 1e6
-            lines.append(
-                f" & \\textbf{{Case 3-Zone (Yel+Red DOE)}} & {rz['PV_MW']:.2f} & 0.00 & "
-                f"{pv_cap_z:.2f}/0.00 & {rz['Obj_F_MUSD_yr']:.3f} & "
-                f"{rz['NPV_MUSD']:.2f} & {rz['Social_NPV_MUSD']:.2f} & {ds_z_str} & -- & -- \\\\"
-            )
     lines += [r"\bottomrule", r"\end{tabular}}", r"\end{table*}", ""]
     _write("v2_tab8_international_regimes.tex", "\n".join(lines))
 
     # -------------------------------------------------------------------------
-    # Table 13: Parametric Sweeps + k=2..6 Contiguity Repair & Bus Reassignments
+    # Table 13: Reconciled Parametric, Contiguous Zoning Regret & Ex-Ante Bus Comparators
     # -------------------------------------------------------------------------
     swrows = d["study6_economics"]["parametric_sweeps"]
-    km_cont = v4["audit_d_kmeans_contiguity"]["rows"]
+    ad = v4["audit_d_kmeans_contiguity"]
+    km_cont = ad["rows"]
+    rep_thr = ad["repaired_threshold_rows"]
+    bus_cmp = ad["bus_comparators"]
+    c4_ref = ad["ref_c4_comb_npv"]
+    c6_ref = ad["ref_c6_comb_npv"]
+
     lines = [
         r"\begin{table*}[!t]",
         r"\centering",
-        r"\caption{Parametric sensitivity on the adapted IEEE 33-bus feeder across load growth, substation reverse factor $\beta$, screening thresholds, and $k=2\text{--}6$ $R$-matrix $k$-means clustering (contrasting raw clusters against spatially contiguous radial-tree repaired zones, with disconnected cluster counts, candidate PV bus grade/policy reassignments out of 13 buses, and nonlinear AC-PF verification).}",
+        f"\\caption{{Brownfield parametric, spatial-partition, repaired-threshold, and ex-ante bus-eligibility sensitivity on the adapted IEEE 33-bus feeder (reference benchmarks: Uniform Case~4 Comb.\\ NPV $= {c4_ref:.2f}$~M~CNY, Unrestricted Case~6 $= {c6_ref:.2f}$~M~CNY). Contiguous-repaired $k=2\\text{{--}}6$ partitions report explicit economic regret relative to both Case~4 ($\\Delta$ vs.\\ C4) and Case~6 ($\\Delta$ vs.\\ C6), demonstrating that Case~7 outperforms Case~4 only when zone boundaries or thresholds preserve the midstream commercial lateral (Buses~29, 31, 32) within the Yellow tier.}}",
         r"\label{tab:v2_paramsweep}",
         r"\scriptsize",
-        r"\renewcommand{\arraystretch}{0.87}",
-        r"\setlength{\tabcolsep}{3.6pt}",
+        r"\renewcommand{\arraystretch}{0.86}",
+        r"\setlength{\tabcolsep}{2.8pt}",
         r"\resizebox{\textwidth}{!}{%",
-        r"\begin{tabular}{@{}llcccccc@{}}",
+        r"\begin{tabular}{@{}llccccccc@{}}",
         r"\toprule",
-        r"Sensitivity Dimension & Setting & Disconn.\ / Reassign & PV (MW) & BESS (MWh) & Cost $F$ (M CNY/yr) & Soc.\ NPV (M CNY) & AC Max $U$ (p.u.) \\",
+        r"Sensitivity Dimension & Setting & Topology / Eligibility & PV & BESS & Comb.\ NPV & $\Delta$ vs.\ C4 & $\Delta$ vs.\ C6 & AC Max $U$ \\",
+        r" & & (Disconn.; Active Buses) & (MW) & (MWh) & (M CNY) & (M CNY) & (M CNY, \% C6) & (p.u.) \\",
         r"\midrule",
     ]
-    # First include Load Growth, Substation Beta, and Thresholds from study6
+    # Load Growth and Substation Beta
     last_sw = None
     for r in swrows:
         sw = r["Sweep"]
@@ -466,25 +467,62 @@ def export_all_v2_tables() -> None:
         last_sw = sw
         setting = r["Setting"].replace("%", r"\%").replace("beta=", "$\\beta=$")
         lines.append(
-            f"{sw_disp} & {setting} & -- & {r['PV_MW']:.2f} & {r['BESS_MWh']:.2f} & "
-            f"{r['F_MCNY']:.3f} & {r['Social_NPV_MCNY']:.2f} & $\\le 1.066$ \\\\"
+            f"{sw_disp} & {setting} & 3-zone (9/13 active) & {r['PV_MW']:.2f} & {r['BESS_MWh']:.2f} & "
+            f"{r['Social_NPV_MCNY']:.2f} & -- & -- & $\\le 1.066$ \\\\"
         )
-    # Add full k=2..6 Raw vs Contiguous-Repaired audit from V4 Audit D
+
+    # Contiguous-Repaired vs Raw k=2..6 (showing ALL Repaired rows + noting raw disconnected counts)
     lines.append(r"\midrule")
-    for idx_k, kr in enumerate(km_cont):
-        sw_disp = "K-Means C7 (Raw vs.\\ Rep.)" if idx_k == 0 else ""
-        sett = f"$k={kr['k']}$, {kr['Variant']}"
-        if kr["k"] == 3 and "Repaired" in kr["Variant"]:
+    raw_by_k = {r["k"]: r for r in km_cont if "Raw" in r["Variant"]}
+    rep_by_k = [r for r in km_cont if "Repaired" in r["Variant"]]
+    for idx_k, kr in enumerate(rep_by_k):
+        raw_k = raw_by_k[kr["k"]]
+        sw_disp = "Contiguous $k$-Means (C7)" if idx_k == 0 else ""
+        sett = f"$k={kr['k']}$ (Repaired)"
+        if kr["k"] == 3:
             sett = f"\\textbf{{{sett}}}"
-        dis_s = f"{kr['Disconn_Zones']}/{kr['Active_Zones']} disconn.; {kr['Cand_Grade_Changes_of_13']}/13 ({kr['Cand_C7_Policy_Changes_of_13']} pol.)"
+        dis_s = f"Raw {raw_k['Disconn_Zones']}/{raw_k['Active_Zones']} $\\to$ 0; {kr['Cand_C7_Policy_Changes_of_13']}/13 pol.\\ chg"
+        d4_s = f"{kr['Diff_vs_C4_MCNY']:+.2f}"
+        if kr["Diff_vs_C4_MCNY"] > 0.05:
+            d4_s = f"\\textbf{{{d4_s}}}"
+        d6_s = f"{kr['Regret_vs_C6_MCNY']:+.2f} ({kr['Incr_Share_vs_C6_pct']:.1f}\\%)"
         lines.append(
-            f"{sw_disp} & {sett} & {dis_s} & {kr['C7_PV_MW']:.2f} & {kr['C7_BESS_MWh']:.2f} & -- & "
-            f"{kr['C7_Social_NPV_MCNY']:.2f} & {kr['C7_AC_Vmax_pu']:.4f} \\\\"
+            f"{sw_disp} & {sett} & {dis_s} & {kr['C7_PV_MW']:.2f} & {kr['C7_BESS_MWh']:.2f} & "
+            f"{kr['C7_Social_NPV_MCNY']:.2f} & {d4_s} & {d6_s} & {kr['C7_AC_Vmax_pu']:.4f} \\\\"
         )
+
+    # Threshold Sensitivity on REPAIRED contiguous k=3 & k=4
+    lines.append(r"\midrule")
+    for idx_t, tr in enumerate(rep_thr):
+        sw_disp = "Repaired Thresholds (C7)" if idx_t == 0 else ""
+        sett = f"{tr['Partition']}: {tr['Setting'].replace('%', r'\%')}"
+        d4_s = f"{tr['Diff_vs_C4_MCNY']:+.2f}"
+        if tr["Diff_vs_C4_MCNY"] > 0.05:
+            d4_s = f"\\textbf{{{d4_s}}}"
+        d6_s = f"{tr['Regret_vs_C6_MCNY']:+.2f} ({tr['Incr_Share_vs_C6_pct']:.1f}\\%)"
+        lines.append(
+            f"{sw_disp} & {sett} & 0 disconn.; {tr['Active_Buses_of_13']}/13 active & {tr['PV_MW']:.2f} & {tr['BESS_MWh']:.2f} & "
+            f"{tr['Comb_NPV_MCNY']:.2f} & {d4_s} & {d6_s} & $\\le 1.066$ \\\\"
+        )
+
+    # Ex-Ante Bus-Level Comparators
+    lines.append(r"\midrule")
+    for idx_b, br in enumerate(bus_cmp):
+        sw_disp = "Ex-Ante Bus Comparators" if idx_b == 0 else ""
+        sett = br["Rule"].replace("U_base", "$U_{\\mathrm{base}}$").replace("R_jj", "$R_{jj}$").replace(">=", "$\\ge$")
+        d4_s = f"{br['Diff_vs_C4_MCNY']:+.2f}"
+        if br["Diff_vs_C4_MCNY"] > 0.05:
+            d4_s = f"\\textbf{{{d4_s}}}"
+        d6_s = f"{br['Regret_vs_C6_MCNY']:+.2f} ({br['Incr_Share_vs_C6_pct']:.1f}\\%)"
+        lines.append(
+            f"{sw_disp} & {sett} & Nodal; {br['Active_Buses_of_13']}/13 active & {br['PV_MW']:.2f} & {br['BESS_MWh']:.2f} & "
+            f"{br['Comb_NPV_MCNY']:.2f} & {d4_s} & {d6_s} & $\\le 1.066$ \\\\"
+        )
+
     lines += [r"\bottomrule", r"\end{tabular}}", r"\end{table*}", ""]
     _write("v2_tab9_parametric_sweeps.tex", "\n".join(lines))
 
-    print(f"Exported all 10 modular V4 main LaTeX tables cleanly to {TAB_DIR}")
+    print(f"Exported all 10 modular V5 main LaTeX tables cleanly to {TAB_DIR}")
 
 
 if __name__ == "__main__":

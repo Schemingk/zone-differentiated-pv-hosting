@@ -1,13 +1,16 @@
 """
-Generate 8 clean, uncrowded, two-panel V3 Elsevier EPSR publication figures (300 DPI PNG +
-vector PDF) directly from results_v2/v2_summary.json and results_v2/v2_plot_cache.npz.
+Generate 8 clean, uncrowded, two-panel V5 Elsevier EPSR publication figures (300 DPI PNG +
+vector PDF) directly from results_v2/v2_summary.json, results_v2/v4_extras.json, and
+results_v2/v2_plot_cache.npz.
 
-V3 upgrades:
-  - 10-strategy IEEE 33-bus & IEEE 69-bus comparisons including Case 7 (Yellow+Red BESS)
-    and 100%-local Case 5-Local, using unified Loss-Inclusive 25-yr Social NPV
-  - Per-zone fitted local Volt-Var curves (Yellow & Red, V4 <= 1.070 p.u.) in Fig 5(b)
-  - Converged Dyn1 (+30 deg) 416 V LV VUF-SOCP Pareto dominance & dynamic phasor labels in Fig 7
-  - Complete 5-curve (Case 3, 4, 5, 7, 6) Social NPV phase diagram & Case 7 2D surface in Fig 8
+V5 upgrades:
+  - 12 feasible strategies (including Case 1-GF Greenfield Ref., Case 3-Zone, and Case 7-AllControl;
+    Case 1 Brownfield documented as infeasible) using Combined Investor-DSO NPV terminology
+  - True signed hosting-unlock bars (including negative values below y=0) + net total markers in Fig 4(b)
+  - Both 120-h fit and held-out OOS (Days 0-3 trained) local Volt-Var curves in Fig 5(b)
+  - Explicit Cached-Schedule Outage Fallback labeling in Fig 6
+  - Discrete single-phase EU-LV with both neutral-capped SymPCS (1.5*I_leg and 2.5*I_leg) in Fig 7
+  - Combined Investor-DSO NPV phase diagram and 2D surface in Fig 8
 """
 
 import json
@@ -210,22 +213,38 @@ def plot_fig2_solver_benchmark(d: dict) -> None:
     _save(fig, "fig2_solver_convergence_4feeders")
 
 
-def _insert_c3z(rows: list, c3z: dict) -> list:
-    out = []
-    for r in rows:
-        out.append(r)
-        if "Case 3 (" in r["Case"]:
-            out.append(c3z)
-    return out
+def _short_case_label(cname: str, compact: bool = False) -> str:
+    if "Case 1-GF" in cname:
+        return "C1-GF" if compact else "C1-GF\nGreenf."
+    if "Case 2a-CatB" in cname:
+        return "C2a\nCatB"
+    if "Case 2a-Tuned" in cname:
+        return "C2a\nTuned"
+    if "Case 2b" in cname:
+        return "C2b" if compact else "C2b\nCoordQ"
+    if "Case 3-Zone" in cname:
+        return "C3-Z" if compact else "C3-Z\nY+R"
+    if "Case 3 (" in cname:
+        return "C3" if compact else "C3\nDOE"
+    if "Case 4" in cname:
+        return "C4" if compact else "C4\nUnifB"
+    if "Case 5-Local" in cname:
+        return "C5\nLoc" if compact else "C5\nLocal"
+    if "Case 5 (" in cname:
+        return "C5\nRed" if compact else "C5\nRedB"
+    if "Case 7-AllControl" in cname:
+        return "C7-All" if compact else "C7-All\nCtrl"
+    if "Case 7 (" in cname:
+        return "C7\nY+R" if compact else "C7\nY+R B"
+    if "Case 6" in cname:
+        return "C6\nOpt" if compact else "C6\nUnrest"
+    return cname[:10]
 
 
 def plot_fig3_ieee33_strategies(d: dict, v4: dict) -> None:
-    """Fig 3: (a) IEEE 33-bus Hosted PV & BESS across 11 strategies; (b) Loss-Inclusive Social NPV vs Losses."""
-    rows = _insert_c3z(d["study3_ieee33"]["rows"], v4["audit_a_case3zone_residuals"]["case3_zone"]["IEEE 33-bus"])
-    labels = [
-        "C1\nRigid", "C2a\nCatB", "C2a\nTuned", "C2b\nCoordQ", "C3\nDOE", "C3-Z\nY+R",
-        "C4\nUnifB", "C5\nRedB", "C5\nLocal", "C7\nY+R B", "C6\nUnrest"
-    ]
+    """Fig 3: (a) IEEE 33-bus Hosted PV & BESS across 12 feasible strategies; (b) Combined NPV vs Losses."""
+    rows = [r for r in d["study3_ieee33"]["rows"] if r.get("Feasible", True)]
+    labels = [_short_case_label(r["Case"], compact=False) for r in rows]
     x = np.arange(len(rows))
     z1 = np.array([r["Z1_PV_MW"] for r in rows])
     z2 = np.array([r["Z2_PV_MW"] for r in rows])
@@ -234,95 +253,106 @@ def plot_fig3_ieee33_strategies(d: dict, v4: dict) -> None:
     snpv = np.array([r["Social_NPV_MCNY"] for r in rows])
     loss = np.array([r["Loss_MWh"] for r in rows])
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.8, 4.7))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.2, 4.8))
 
     ax1.bar(x, z1, width=0.56, color=PALETTE["green"], ec="black", lw=0.6, label="Zone 1 PV (Green)")
     ax1.bar(x, z2, width=0.56, bottom=z1, color=PALETTE["yellow"], ec="black", lw=0.6, label="Zone 2 PV (Yellow)")
     ax1.bar(x, z3, width=0.56, bottom=z1 + z2, color=PALETTE["red_strong"], ec="black", lw=0.6, label="Zone 3 PV (Red)")
     for xi, tot in zip(x, z1 + z2 + z3):
-        ax1.text(xi, tot + 0.14, f"{tot:.2f}", ha="center", va="bottom", fontsize=7.6, fontweight="bold")
+        ax1.text(xi, tot + 0.14, f"{tot:.2f}", ha="center", va="bottom", fontsize=7.3, fontweight="bold")
     ax1.set_xticks(x)
-    ax1.set_xticklabels(labels, fontsize=7.6)
-    ax1.set_ylabel("Hosted PV Capacity (MW)")
-    ax1.set_ylim(0, 9.6)
+    ax1.set_xticklabels(labels, fontsize=7.2)
+    ax1.set_ylabel("Installed PV Capacity (MW)")
+    ax1.set_ylim(0, 9.8)
 
     ax1r = ax1.twinx()
     ax1r.spines["top"].set_visible(False)
-    ax1r.plot(x, bess, color=PALETTE["navy"], marker="D", ms=5.8, lw=2.0, label="Installed BESS (MWh)")
+    ax1r.plot(x, bess, color=PALETTE["navy"], marker="D", ms=5.5, lw=2.0, label="Installed BESS (MWh)")
     for xi, bv in zip(x, bess):
         if bv > 0.05:
-            dy_b = -0.62 if bv > 4.2 else 0.36
+            dy_b = -0.68 if bv > 4.5 else 0.40
             ax1r.text(xi, bv + dy_b, f"{bv:.2f}", ha="center", va="bottom" if dy_b > 0 else "top",
-                      fontsize=7.6, color=PALETTE["navy"],
-                      bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.85))
+                      fontsize=7.3, color=PALETTE["navy"],
+                      bbox=dict(boxstyle="round,pad=0.10", fc="white", ec="none", alpha=0.85))
     ax1r.set_ylabel("Installed BESS Energy (MWh)", color=PALETTE["navy"])
-    ax1r.set_ylim(0, max(8.5, float(bess.max()) * 1.25))
+    ax1r.set_ylim(0, max(10.2, float(bess.max()) * 1.32))
 
     h1, l1 = ax1.get_legend_handles_labels()
     h2, l2 = ax1r.get_legend_handles_labels()
-    ax1.legend(h1 + h2, l1 + l2, loc="upper left", ncol=2, fontsize=7.8, frameon=True, framealpha=0.92)
-    ax1.set_title("(a) IEEE 33-bus hosted PV by zone & BESS capacity (11 strategies)")
+    ax1.legend(h1 + h2, l1 + l2, loc="upper left", ncol=2, fontsize=7.7, frameon=True, framealpha=0.92)
+    ax1.set_title("(a) IEEE 33-bus PV & BESS (12 feasible; C1 brownfield infeas.)")
 
-    cols = [PALETTE["gray"], "#E67E22", "#D35400", PALETTE["teal"], PALETTE["blue"], "#2980B9",
-            PALETTE["purple"], PALETTE["red_strong"], "#E74C3C", "#1E8449", PALETTE["navy"]]
-    mks = ["o", "v", "^", "s", "P", "d", "X", "p", "h", "*", "D"]
+    cols = [
+        PALETTE["gray"], "#E67E22", "#D35400", PALETTE["teal"], PALETTE["blue"], "#2980B9",
+        PALETTE["purple"], PALETTE["red_strong"], "#E74C3C", "#1E8449", "#148F77", PALETTE["navy"],
+    ]
+    mks = ["o", "v", "^", "s", "P", "d", "X", "p", "h", "*", "H", "D"]
+    # Order: C1-GF, C2a-CatB, C2a-Tuned, C2b, C3, C3-Z, C4, C5, C5-Loc, C7, C7-All, C6
     offsets = [
-        (7, 3), (-34, -15), (-52, 6), (-68, -2), (-46, -15), (7, -15),
-        (7, 4), (-52, 7), (-52, -13), (-55, 8), (7, 4),
+        (8, -2), (-46, -15), (-56, -4), (-64, 5), (-50, -14), (8, 3),
+        (8, 3), (-52, 5), (-48, 8), (9, -4), (-56, -12), (8, 4),
     ]
     for xi, (r, col, mk, (dx, dy)) in enumerate(zip(rows, cols, mks, offsets)):
         sz = 185 if mk == "*" else 80
         ax2.scatter(loss[xi], snpv[xi], s=sz, color=col, marker=mk, ec="black", lw=0.8, zorder=4)
         short_lbl = labels[xi].replace("\n", " ")
         ax2.annotate(short_lbl, (loss[xi], snpv[xi]), xytext=(dx, dy), textcoords="offset points",
-                     fontsize=7.9, fontweight="bold" if xi in (5, 7, 9, 10) else "normal",
-                     bbox=dict(boxstyle="round,pad=0.12", fc="white", ec="none", alpha=0.78))
+                     fontsize=7.6, fontweight="bold" if xi in (5, 7, 9, 10, 11) else "normal",
+                     bbox=dict(boxstyle="round,pad=0.10", fc="white", ec="none", alpha=0.78))
 
     ax2.set_xlabel("Annual Network Active Losses (MWh/yr)")
-    ax2.set_ylabel("Loss-Inclusive 25-Yr Social NPV (M CNY)")
-    ax2.set_xlim(min(loss) - 26, max(loss) + 38)
-    ax2.set_ylim(min(snpv) - 1.2, max(snpv) + 1.2)
-    ax2.set_title("(b) IEEE 33-bus Social NPV vs. annual losses trade-off")
+    ax2.set_ylabel("Combined Investor–DSO NPV (M CNY)")
+    ax2.set_xlim(min(loss) - 28, max(loss) + 46)
+    ax2.set_ylim(min(snpv) - 1.3, max(snpv) + 1.4)
+    ax2.set_title("(b) IEEE 33-bus Combined NPV vs. annual losses trade-off")
 
     fig.tight_layout(w_pad=2.2)
     _save(fig, "fig3_ieee33_strategy_comparison")
 
 
 def plot_fig4_ieee69_and_marginal_bess(d: dict, v4: dict) -> None:
-    """Fig 4: (a) MATPOWER IEEE 69-bus 11-strategy PV & Social NPV; (b) One-zone-at-a-time BESS counterfactuals."""
-    rows69 = _insert_c3z(d["study3_ieee69"]["rows"], v4["audit_a_case3zone_residuals"]["case3_zone"]["IEEE 69-bus"])
+    """Fig 4: (a) MATPOWER IEEE 69-bus 12-strategy PV & Combined NPV; (b) Signed one-zone BESS counterfactuals."""
+    rows69 = [r for r in d["study3_ieee69"]["rows"] if r.get("Feasible", True)]
     mb33 = d["study3_ieee33"]["marginal_bess"]
     mb69 = d["study3_ieee69"]["marginal_bess"]
-    labels = ["C1", "C2a\nCatB", "C2a\nTuned", "C2b", "C3", "C3-Z", "C4", "C5\nRed", "C5\nLoc", "C7\nY+R", "C6\nOpt"]
+    labels = [_short_case_label(r["Case"], compact=True) for r in rows69]
     x = np.arange(len(rows69))
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.8, 4.6))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.2, 4.8))
 
     pv69 = np.array([r["PV_Total_MW"] for r in rows69])
     snpv69 = np.array([r["Social_NPV_MCNY"] for r in rows69])
-    bars = ax1.bar(x, pv69, width=0.55, color=PALETTE["teal"], alpha=0.85, ec="black", lw=0.7, label="Hosted PV (MW)")
-    bars[5].set_facecolor("#2980B9")
-    bars[7].set_facecolor(PALETTE["red_strong"])
-    bars[9].set_facecolor("#1E8449")
-    bars[10].set_facecolor(PALETTE["navy"])
+    bars = ax1.bar(x, pv69, width=0.55, color=PALETTE["teal"], alpha=0.85, ec="black", lw=0.7, label="Installed PV (MW)")
+    for idx_b, r in enumerate(rows69):
+        if "Case 3-Zone" in r["Case"]:
+            bars[idx_b].set_facecolor("#2980B9")
+        elif "Case 5 (" in r["Case"]:
+            bars[idx_b].set_facecolor(PALETTE["red_strong"])
+        elif "Case 7 (" in r["Case"]:
+            bars[idx_b].set_facecolor("#1E8449")
+        elif "Case 7-AllControl" in r["Case"]:
+            bars[idx_b].set_facecolor("#148F77")
+        elif "Case 6" in r["Case"]:
+            bars[idx_b].set_facecolor(PALETTE["navy"])
     for xi, v in zip(x, pv69):
-        ax1.text(xi, v + 0.12, f"{v:.2f}", ha="center", va="bottom", fontsize=7.5, fontweight="bold")
+        ax1.text(xi, v + 0.12, f"{v:.2f}", ha="center", va="bottom", fontsize=7.2, fontweight="bold")
     ax1.set_xticks(x)
-    ax1.set_xticklabels(labels, fontsize=7.6)
-    ax1.set_ylabel("Hosted PV Capacity (MW)")
-    ax1.set_ylim(0, 9.2)
+    ax1.set_xticklabels(labels, fontsize=7.2)
+    ax1.set_ylabel("Installed PV Capacity (MW)")
+    ax1.set_ylim(0, 9.5)
 
     ax1r = ax1.twinx()
     ax1r.spines["top"].set_visible(False)
-    ax1r.plot(x, snpv69, color=PALETTE["navy"], marker="s", ms=5.5, lw=2.0, label="Social NPV (M CNY)")
-    ax1r.set_ylabel("Loss-Inclusive 25-Yr Social NPV (M CNY)", color=PALETTE["navy"])
-    ax1r.set_ylim(min(snpv69) - 2.2, max(snpv69) + 2.4)
+    ax1r.plot(x, snpv69, color=PALETTE["navy"], marker="s", ms=5.3, lw=2.0, label="Combined NPV (M CNY)")
+    ax1r.set_ylabel("Combined Investor–DSO NPV (M CNY)", color=PALETTE["navy"])
+    ax1r.set_ylim(min(snpv69) - 2.4, max(snpv69) + 2.6)
 
     h1, l1 = ax1.get_legend_handles_labels()
     h2, l2 = ax1r.get_legend_handles_labels()
-    ax1.legend(h1 + h2, l1 + l2, loc="upper left", fontsize=8.1, frameon=True, framealpha=0.92)
-    ax1.set_title("(a) IEEE 69-bus cross-feeder validation: PV & Social NPV")
+    ax1.legend(h1 + h2, l1 + l2, loc="upper left", fontsize=7.9, frameon=True, framealpha=0.92)
+    ax1.set_title("(a) IEEE 69-bus validation: PV & Combined NPV (12 feasible)")
 
+    # Panel (b): TRUE SIGNED components (arbitrage >= 0, grid-hosting positive OR negative) + net total marker
     zones = ["33-bus\nZ1 (Green)", "33-bus\nZ2 (Yellow)", "33-bus\nZ3 (Red)",
              "69-bus\nZ1 (Green)", "69-bus\nZ2 (Yellow)", "69-bus\nZ3 (Red)"]
     all_mb = mb33 + mb69
@@ -330,36 +360,49 @@ def plot_fig4_ieee69_and_marginal_bess(d: dict, v4: dict) -> None:
     arb_raw = np.array([m["Arbitrage_Share_kCNY_yr"] for m in all_mb])
     host_raw = np.array([m["Hosting_Unlock_kCNY_yr"] for m in all_mb])
     dpv_arr = np.array([m["PV_Unlocked_MW"] for m in all_mb])
-    arb_plot = np.minimum(arb_raw, tot_arr)
-    host_plot = np.maximum(host_raw, 0.0)
+    host_pos = np.maximum(host_raw, 0.0)
+    host_neg = np.minimum(host_raw, 0.0)
     xm = np.arange(len(zones))
 
-    ax2.bar(xm, arb_plot, width=0.52, color=PALETTE["blue"], ec="black", lw=0.7, label="TOU Arbitrage Share")
-    ax2.bar(xm, host_plot, width=0.52, bottom=arb_plot, color=PALETTE["red_strong"], ec="black", lw=0.7, label="Net Grid-Hosting Unlock")
+    ax2.bar(xm, arb_raw, width=0.52, color=PALETTE["blue"], ec="black", lw=0.7, label="TOU Arbitrage Share")
+    ax2.bar(xm, host_pos, width=0.52, bottom=arb_raw, color=PALETTE["red_strong"], ec="black", lw=0.7,
+            label="Grid-Hosting Unlock (>0)")
+    ax2.bar(xm, host_neg, width=0.52, bottom=0.0, color="#F5B7B1", ec=PALETTE["red_strong"], lw=0.9,
+            hatch="///", label="Grid-Hosting Offset (<0)")
+    ax2.scatter(xm, tot_arr, marker="D", s=46, color="black", zorder=6, label="Net Total $\\Delta F$")
+    ax2.axhline(0.0, color="black", lw=0.9, zorder=2)
     ax2.axvline(2.5, color="#555", ls="--", lw=1.2)
-    for xi, (tot, dpv) in enumerate(zip(tot_arr, dpv_arr)):
+
+    top_pos = np.maximum(arb_raw + host_pos, tot_arr)
+    for xi, (tot, hval, dpv, tp) in enumerate(zip(tot_arr, host_raw, dpv_arr, top_pos)):
         lbl_top = f"{tot:.0f}\n(+{dpv:.2f} MW)" if dpv > 0.05 else f"{tot:.0f}"
-        ax2.text(xi, tot + 6, lbl_top, ha="center", va="bottom", fontsize=8.0, fontweight="bold")
+        ax2.text(xi, tp + 8, lbl_top, ha="center", va="bottom", fontsize=7.8, fontweight="bold")
+        if hval < -1.0:
+            ax2.text(xi, hval - 8, f"{hval:.0f}", ha="center", va="top", fontsize=7.6,
+                     fontweight="bold", color="#922B21")
+
+    y_lo = min(-25.0, float(host_neg.min()) * 1.45 - 22.0) if float(host_neg.min()) < -1.0 else 0.0
+    y_hi = max(float(top_pos.max()), float(tot_arr.max())) * 1.32
     ax2.set_xticks(xm)
-    ax2.set_xticklabels(zones, fontsize=8.4)
-    ax2.set_ylabel("Annual System Cost Reduction $\\Delta F$ (kCNY/yr)")
-    ax2.set_ylim(0, max(tot_arr) * 1.28)
-    ax2.legend(loc="upper right", fontsize=8.4, frameon=True, framealpha=0.92)
-    ax2.set_title("(b) One-zone-at-a-time BESS counterfactuals (non-additive)")
+    ax2.set_xticklabels(zones, fontsize=8.2)
+    ax2.set_ylabel("Annual Cost Reduction $\\Delta F$ (kCNY/yr)")
+    ax2.set_ylim(y_lo, y_hi)
+    ax2.legend(loc="upper right", ncol=2, fontsize=7.5, frameon=True, framealpha=0.92)
+    ax2.set_title("(b) Signed one-zone BESS counterfactuals (non-additive)")
 
     fig.tight_layout(w_pad=2.2)
     _save(fig, "fig4_ieee69_and_marginal_bess")
 
 
-def plot_fig5_dispatch_and_local_fit(d: dict, cache) -> None:
-    """Fig 5: (a) Clear-sky 24-h Red-Zone dispatch & voltage; (b) Per-zone fitted local Volt-Var (V4 <= 1.070)."""
+def plot_fig5_dispatch_and_local_fit(d: dict, v4: dict, cache) -> None:
+    """Fig 5: (a) Clear-sky 24-h Red-Zone dispatch; (b) 120-h fit & held-out OOS local Volt-Var curves."""
     tb33 = build_ieee33_testbed()
     z2_idx = tb33.zone_idx_map["Zone2"]
     z3_idx = tb33.zone_idx_map["Zone3"]
     sl = slice(96, 120)
     hrs = np.arange(24)
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.2, 4.5))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.4, 4.6))
 
     p_pv_z3 = cache["c5_33_p_pv"][sl, :][:, z3_idx].sum(axis=1)
     p_ch_z3 = cache["c5_33_p_ch"][sl, :][:, z3_idx].sum(axis=1)
@@ -386,14 +429,18 @@ def plot_fig5_dispatch_and_local_fit(d: dict, cache) -> None:
 
     h1, l1 = ax1.get_legend_handles_labels()
     h2, l2 = ax1r.get_legend_handles_labels()
-    ax1.legend(h1 + h2, l1 + l2, loc="upper left", ncol=2, fontsize=8.1, frameon=True, framealpha=0.92)
+    ax1.legend(h1 + h2, l1 + l2, loc="upper left", ncol=2, fontsize=8.0, frameon=True, framealpha=0.92)
     ax1.set_title(f"(a) Red-zone clear-sky dispatch (Bus 18 peak = {v18_c5.max():.4f} p.u.)")
 
     fit = d["study3_ieee33"]["fit_info_c5_local"]
+    oos33 = [r for r in v4["audit_b_local_oos"]["rows"] if "33" in r["Feeder"]][0]
     day_t = np.where(tb33.pv_profile_pu > 0.05)[0]
     y_buses = [i for i in z2_idx if tb33.target_pv_mw[i] > 1e-6]
     r_buses = [i for i in z3_idx if tb33.target_pv_mw[i] > 1e-6]
-    c5_row_caps = np.max(cache["c5_33_p_pv"] / np.maximum(tb33.pv_profile_pu[:, None], 1e-6), axis=0)
+    if "c5_33_pv_cap" in cache:
+        c5_row_caps = cache["c5_33_pv_cap"]
+    else:
+        c5_row_caps = np.max(cache["c5_33_p_pv"] / np.maximum(tb33.pv_profile_pu[:, None], 1e-6), axis=0)
 
     def _norm_scatter(buses):
         u_o = cache["c5_33_vm"][np.ix_(day_t, buses)].ravel()
@@ -405,34 +452,41 @@ def plot_fig5_dispatch_and_local_fit(d: dict, cache) -> None:
 
     uy, qny = _norm_scatter(y_buses)
     ur, qnr = _norm_scatter(r_buses)
-    ax2.scatter(uy, qny, s=16, alpha=0.45, color=PALETTE["blue"], label="Central QP Yellow $(U, Q/Q_{\\mathrm{avail}})$")
-    ax2.scatter(ur, qnr, s=18, alpha=0.45, color=PALETTE["orange"], marker="^", label="Central QP Red $(U, Q/Q_{\\mathrm{avail}})$")
+    ax2.scatter(uy, qny, s=15, alpha=0.38, color=PALETTE["blue"], label="Central QP Yellow $(U, Q/Q_{\\mathrm{avail}})$")
+    ax2.scatter(ur, qnr, s=17, alpha=0.38, color=PALETTE["orange"], marker="^", label="Central QP Red $(U, Q/Q_{\\mathrm{avail}})$")
 
     u_grid = np.linspace(0.99, 1.075, 200)
     q_catb = -np.clip((u_grid - 1.02) / (1.08 - 1.02), 0.0, 1.0)
     q_fity = -np.clip((u_grid - fit["v3_yellow"]) / max(fit["v4_yellow"] - fit["v3_yellow"], 1e-4), 0.0, 1.0)
     q_fitr = -np.clip((u_grid - fit["v3_red"]) / max(fit["v4_red"] - fit["v3_red"], 1e-4), 0.0, 1.0)
-    ax2.plot(u_grid, q_catb, color=PALETTE["gray"], ls=":", lw=1.7, label="IEEE 1547 Cat B ($V_3$=1.02)")
-    ax2.plot(u_grid, q_fity, color=PALETTE["blue"], lw=2.3,
-             label=f"Fitted Yellow ($V_3$={fit['v3_yellow']:.3f}, $V_4$={fit['v4_yellow']:.3f})")
-    ax2.plot(u_grid, q_fitr, color=PALETTE["red_strong"], lw=2.3, ls="--",
-             label=f"Fitted Red ($V_3$={fit['v3_red']:.3f}, $V_4$={fit['v4_red']:.3f})")
-    ax2.axvline(1.070, color="#C0392B", ls="--", lw=1.1, alpha=0.7)
+    q_oosy = -np.clip((u_grid - oos33["Yellow_V3"]) / max(oos33["Yellow_V4"] - oos33["Yellow_V3"], 1e-4), 0.0, 1.0)
+    q_oosr = -np.clip((u_grid - oos33["Red_V3"]) / max(oos33["Red_V4"] - oos33["Red_V3"], 1e-4), 0.0, 1.0)
+
+    ax2.plot(u_grid, q_catb, color=PALETTE["gray"], ls=":", lw=1.6, label="IEEE 1547 Cat B ($V_3$=1.02)")
+    ax2.plot(u_grid, q_fity, color=PALETTE["blue"], lw=2.2,
+             label=f"120-h Fit Yellow ({fit['v3_yellow']:.3f}, {fit['v4_yellow']:.3f})")
+    ax2.plot(u_grid, q_oosy, color=PALETTE["teal"], lw=1.8, ls="-.",
+             label=f"OOS Days 0-3 Yellow ({oos33['Yellow_V3']:.3f}, {oos33['Yellow_V4']:.3f})")
+    ax2.plot(u_grid, q_fitr, color=PALETTE["red_strong"], lw=2.2, ls="--",
+             label=f"120-h Fit Red ({fit['v3_red']:.3f}, {fit['v4_red']:.3f})")
+    ax2.plot(u_grid, q_oosr, color=PALETTE["purple"], lw=1.7, ls=":",
+             label=f"OOS Days 0-3 Red ({oos33['Red_V3']:.3f}, {oos33['Red_V4']:.3f})")
+    ax2.axvline(1.070, color="#C0392B", ls="--", lw=1.0, alpha=0.7)
     ax2.set_xlabel("Local Bus Voltage Magnitude $U$ (p.u.)")
     ax2.set_ylabel("Normalized Reactive Injection $Q / Q_{\\mathrm{avail}}$")
     ax2.set_xlim(0.995, 1.074)
-    ax2.set_ylim(-1.08, 0.22)
-    ax2.legend(loc="lower left", fontsize=7.9, frameon=True, framealpha=0.92)
-    ax2.set_title("(b) Per-zone fitted local Volt-Var curves ($V_4\\leq 1.070$ p.u.)")
+    ax2.set_ylim(-1.10, 0.22)
+    ax2.legend(loc="lower left", fontsize=7.2, frameon=True, framealpha=0.92)
+    ax2.set_title("(b) 120-h fit vs. held-out OOS local Volt-Var curves")
 
     fig.tight_layout(w_pad=2.2)
     _save(fig, "fig5_dispatch_and_local_fit")
 
 
 def plot_fig6_stochastic_24h(d: dict, cache) -> None:
-    """Fig 6: (a) 24-h trajectory peak-voltage CDF (OL vs Outage Fallback vs CL); (b) Buffer Pareto."""
+    """Fig 6: (a) 24-h trajectory peak-voltage CDF (OL vs Cached-Schedule Fallback vs CL); (b) Buffer Pareto."""
     srows = d["study4_stochastic"]["rows"]
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.0, 4.5))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.2, 4.5))
 
     def _ecdf(arr):
         s = np.sort(arr)
@@ -443,8 +497,8 @@ def plot_fig6_stochastic_24h(d: dict, cache) -> None:
     for arr, col, ls, lbl in [
         (cache["stoch_ol_000"], PALETTE["red_strong"], "--", "Open-Loop Outage ($\\Delta U$=0.000)"),
         (cache["stoch_ol_004"], PALETTE["orange"], "-", "Open-Loop Outage ($\\Delta U$=0.004)"),
-        (cache["stoch_fb_004"], PALETTE["blue"], "-.", f"Outage Fallback (0/1k viol., {r004['Fallback_Curt_pct']:.2f}% curt.)"),
-        (cache["stoch_cl_004"], PALETTE["green"], "-", f"Closed-Loop (0/1k viol., {r004['Extra_Curt_pct']:.3f}% curt.)"),
+        (cache["stoch_fb_004"], PALETTE["blue"], "-.", f"Cached-Sched. Fallback (0/1k, {r004['Fallback_Curt_pct']:.2f}% curt.)"),
+        (cache["stoch_cl_004"], PALETTE["green"], "-", f"Closed-Loop (0/1k, {r004['Extra_Curt_pct']:.3f}% curt.)"),
     ]:
         xs, ys = _ecdf(arr)
         ax1.plot(xs, ys, color=col, ls=ls, lw=2.1, label=lbl)
@@ -454,7 +508,7 @@ def plot_fig6_stochastic_24h(d: dict, cache) -> None:
     ax1.set_ylabel("Cumulative Probability (%)")
     ax1.set_xlim(1.048, 1.086)
     ax1.set_ylim(0, 102)
-    ax1.legend(loc="lower right", fontsize=7.9, frameon=True, framealpha=0.92)
+    ax1.legend(loc="lower right", fontsize=7.8, frameon=True, framealpha=0.92)
     ax1.set_title("(a) Empirical CDF across 1,000 synthetic 24-h AR(1) trajectories")
 
     bufs = np.array([r["Buffer_pu"] * 1000.0 for r in srows])
@@ -464,7 +518,7 @@ def plot_fig6_stochastic_24h(d: dict, cache) -> None:
     cvar = np.array([r["OL_CVaR95_pu"] * 1000.0 for r in srows])
 
     ax2.plot(bufs, ol_vvp, color=PALETTE["red_strong"], marker="o", ms=6.5, lw=2.1, label="Open-Loop Outage VVP (%)")
-    ax2.plot(bufs, fb_vvp, color=PALETTE["blue"], marker="s", ms=6.5, lw=2.1, label="Outage Fallback Obs. VVP (%)")
+    ax2.plot(bufs, fb_vvp, color=PALETTE["blue"], marker="s", ms=6.5, lw=2.1, label="Cached-Sched. Fallback VVP (%)")
     ax2.plot(bufs, cl_act, color=PALETTE["green"], marker="^", ms=6.5, lw=2.1, ls="--", label="Closed-Loop Activation Rate (%)")
     ax2.set_xlabel("Planning Voltage Buffer $\\Delta U_{\\mathrm{buf}}$ ($\\times 10^{-3}$ p.u.)")
     ax2.set_ylabel("Trajectory Rate (%)")
@@ -478,7 +532,7 @@ def plot_fig6_stochastic_24h(d: dict, cache) -> None:
 
     h1, l1 = ax2.get_legend_handles_labels()
     h2, l2 = ax2r.get_legend_handles_labels()
-    ax2.legend(h1 + h2, l1 + l2, loc="upper right", fontsize=8.0, frameon=True, framealpha=0.92)
+    ax2.legend(h1 + h2, l1 + l2, loc="upper right", fontsize=7.9, frameon=True, framealpha=0.92)
     ax2.set_title("(b) Buffer trade-off: outage risk, activation, & $\\mathrm{CVaR}_{95}$")
 
     fig.tight_layout(w_pad=2.2)
@@ -486,24 +540,25 @@ def plot_fig6_stochastic_24h(d: dict, cache) -> None:
 
 
 def plot_fig7_lv_3ph_and_phasors(d: dict) -> None:
-    """Fig 7: (a) 416 V Dyn1 LV Feeder-Wide Max VUF; (b) Critical Bus 886 phasors & local VUF (+20%, Dyn1)."""
+    """Fig 7: (a) 416 V Dyn1 LV (discrete 1-ph PV) Max VUF vs skew; (b) Critical Bus 886 phasors (+20%)."""
     lrows = d["study5_lv_3ph"]["rows"]
     snap20 = d["study5_lv_3ph"]["phasor_snapshots"]["skew_20"]
     skews = np.array([r["PV_Skew_pct"] for r in lrows])
 
-    fig = plt.figure(figsize=(12.2, 4.9))
+    fig = plt.figure(figsize=(12.4, 4.9))
     ax1 = fig.add_subplot(1, 2, 1)
     ax2 = fig.add_subplot(1, 2, 2, projection="polar")
 
     modes = [
         ("phase_blind", "Phase-Blind Balanced", PALETTE["gray"], "o", "--"),
         ("naive_phA", "Matched P-Only (Q=0)", PALETTE["orange"], "v", "-."),
-        ("sym_pcs_vuf", "Sym. 4-Wire PCS (VUF-SOCP)", PALETTE["blue"], "s", "-"),
+        ("sym_pcs_15", "Sym. 4-Wire PCS ($I_n\\leq 1.5 I_{\\mathrm{leg}}$)", PALETTE["purple"], "D", "-."),
+        ("sym_pcs_vuf", "Sym. 4-Wire PCS ($I_n\\leq 2.5 I_{\\mathrm{leg}}$)", PALETTE["blue"], "s", "-"),
         ("matched_vuf", "Phase-Matched BESS (VUF-SOCP)", PALETTE["green"], "^", "-"),
     ]
     for key, lbl, col, mk, ls in modes:
         vufs = [r[f"{key}_VUF_max"] for r in lrows]
-        ax1.plot(skews, vufs, color=col, marker=mk, ms=6.5, ls=ls, lw=2.1, label=lbl)
+        ax1.plot(skews, vufs, color=col, marker=mk, ms=6.0, ls=ls, lw=2.0, label=lbl)
 
     ax1.axhline(2.0, color=PALETTE["red_strong"], ls=":", lw=1.6, label="IEC 61000-2-2 Limit (2.0%)")
     ax1.fill_between(skews, 0, 2.0, color="#E8F8F5", alpha=0.35, zorder=0)
@@ -512,8 +567,8 @@ def plot_fig7_lv_3ph_and_phasors(d: dict) -> None:
     ax1.set_xticks(skews)
     ax1.set_xticklabels([f"+{s}%" for s in skews])
     ax1.set_ylim(0, max(r["phase_blind_VUF_max"] for r in lrows) * 1.15)
-    ax1.legend(loc="upper left", fontsize=8.3, frameon=True, framealpha=0.92)
-    ax1.set_title("(a) 907-bus 416 V Dyn1 LV: Feeder-wide max VUF vs. skew")
+    ax1.legend(loc="upper left", fontsize=7.9, frameon=True, framealpha=0.92)
+    ax1.set_title("(a) 907-bus 416 V Dyn1 LV (discrete 1-ph): Max VUF vs. skew")
 
     theta_circ = np.linspace(0, 2 * np.pi, 200)
     ax2.plot(theta_circ, np.full_like(theta_circ, 1.00), color="#999", ls=":", lw=1.0, label="1.00 p.u. nominal")
@@ -549,7 +604,7 @@ def plot_fig7_lv_3ph_and_phasors(d: dict) -> None:
 
 
 def plot_fig8_npv_phase_and_regimes(d: dict) -> None:
-    """Fig 8: (a) Loss-Inclusive Social NPV across C3/C4/C5/C7/C6 vs BESS capex; (b) Case 7 2D Social NPV surface."""
+    """Fig 8: (a) Combined Investor-DSO NPV across C3/C4/C5/C7/C6 vs BESS capex; (b) Case 7 2D NPV surface."""
     prows = d["study6_economics"]["phase_diagram"]
     grows = d["study6_economics"]["npv_grid"]
 
@@ -568,22 +623,25 @@ def plot_fig8_npv_phase_and_regimes(d: dict) -> None:
     ax1.plot(bcs, s4, color=PALETTE["purple"], marker="X", ms=6.0, lw=1.9, ls="--", label="Case 4: Uniform 20%/2h Mandate")
     ax1.plot(bcs, s3, color=PALETTE["teal"], marker="s", ms=5.0, lw=1.6, ls=":", label="Case 3: Zero-BESS DOE")
 
-    ymin = min(min(s4), min(s3)) - 0.8
-    ymax = max(s6) + 1.1
+    ymin = min(min(s4), min(s3)) - 1.0
+    ymax = max(s6) + 1.4
+    note_y = ymin + 0.44 * (ymax - ymin)
     ax1.annotate(
-        "Case 7 exceeds C4 across\n0.65-1.50 CNY/Wh under\nArchetype A; C4 < C3 at 1.50",
-        xy=(1.50, s4[-1]), xytext=(1.01, 34.8),
-        fontsize=8.0,
+        "Case 7 exceeds C4 across\n0.65–1.50 CNY/Wh (Archetype A);\nC4 < C3 at 1.50 CNY/Wh"
+        if s4[-1] < s3[-1] else
+        "Case 7 exceeds C4 across\n0.65–1.50 CNY/Wh (Archetype A)",
+        xy=(1.50, s4[-1]), xytext=(1.04, note_y),
+        fontsize=7.8,
         bbox=dict(boxstyle="round,pad=0.28", fc="#EAFAF1", ec="#1E8449", alpha=0.95),
-        arrowprops=dict(arrowstyle="->", color="#1E8449", lw=1.2, connectionstyle="arc3,rad=-0.12"),
+        arrowprops=dict(arrowstyle="->", color="#1E8449", lw=1.2, connectionstyle="arc3,rad=0.14"),
     )
 
     ax1.set_xlabel("Turnkey 2-h BESS Capex (CNY/Wh)")
-    ax1.set_ylabel("Loss-Inclusive 25-Yr Social NPV (M CNY)")
+    ax1.set_ylabel("Combined Investor–DSO NPV (M CNY)")
     ax1.set_xlim(0.61, 1.54)
     ax1.set_ylim(ymin, ymax)
     ax1.legend(loc="upper right", fontsize=7.9, frameon=True, framealpha=0.92)
-    ax1.set_title("(a) Archetype A storage spectrum: Social NPV vs. BESS capex")
+    ax1.set_title("(a) Archetype A storage spectrum: Combined NPV vs. BESS capex")
 
     bc_vals = sorted(set(r["BESS_CNY_Wh"] for r in grows))
     ep_vals = sorted(set(r["Export_CNY_kWh"] for r in grows))
@@ -607,8 +665,8 @@ def plot_fig8_npv_phase_and_regimes(d: dict) -> None:
     ax2.set_xlabel("Midday Surplus Export Tariff (CNY/kWh)")
     ax2.set_ylabel("Turnkey 2-h BESS Capex (CNY/Wh)")
     cbar = fig.colorbar(im, ax=ax2, pad=0.02)
-    cbar.set_label("Case 7 Social NPV (M CNY)")
-    ax2.set_title("(b) Case 7 (Yellow+Red) Social NPV surface (M CNY)")
+    cbar.set_label("Case 7 Combined NPV (M CNY)")
+    ax2.set_title("(b) Case 7 (Yellow+Red) Combined NPV surface (M CNY)")
 
     fig.tight_layout(w_pad=2.2)
     _save(fig, "fig8_npv_phase_diagram_and_regimes")
@@ -622,16 +680,16 @@ def main():
         v4 = json.load(f)
     cache = np.load(os.path.join(RES_DIR, "v2_plot_cache.npz"))
 
-    print("Generating all 8 clean, two-panel V4 publication figures...")
+    print("Generating all 8 clean, two-panel V5 publication figures...")
     plot_fig1_testbed_and_profiles(d)
     plot_fig2_solver_benchmark(d)
     plot_fig3_ieee33_strategies(d, v4)
     plot_fig4_ieee69_and_marginal_bess(d, v4)
-    plot_fig5_dispatch_and_local_fit(d, cache)
+    plot_fig5_dispatch_and_local_fit(d, v4, cache)
     plot_fig6_stochastic_24h(d, cache)
     plot_fig7_lv_3ph_and_phasors(d)
     plot_fig8_npv_phase_and_regimes(d)
-    print(f"All 8 V4 figures generated cleanly in {FIG_DIR}")
+    print(f"All 8 V5 figures generated cleanly in {FIG_DIR}")
 
 
 if __name__ == "__main__":
