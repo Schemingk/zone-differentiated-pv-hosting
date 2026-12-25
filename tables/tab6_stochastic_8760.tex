@@ -1,0 +1,31 @@
+\begin{table*}[t]
+\centering
+\caption{Forecast-based stochastic operational audit ($N=1{,}000$ trajectories, exact AC-PF on all 24~h) on the recommended Zonal Control + BESS design (IEEE-33). Stress rows use 9~mV forecast margin and $\mathrm{DOE}\le 15\%$.}
+\label{tab:stochastic}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Operational Mode / Stress Scenario & VVP [95\% CI] & CVaR$_{95}$ Exc. & Max AC $U$ & Network Curt. [95\% CI] & DC/AC Clip \\
+                                   & (\%)          & (mV)             & (p.u.)     & (\% of AC avail.)       & (\% of DC) \\
+\midrule
+Open-Loop (Day-Ahead) & 44.7\% [41.6, 47.8] & 13.16 & 1.0954 & 0.81\% [0.79, 0.84] & 3.22\% \\
+Local IEEE 1547 VV (1.040-1.060) & 0.0\% [0.0, 0.4] & 0.00 & 1.0675 & 0.69\% [0.67, 0.71] & 3.22\% \\
+Local IEEE 1547 VV+VW (1.060-1.075) & 0.0\% [0.0, 0.4] & 0.00 & 1.0624 & 0.73\% [0.71, 0.75] & 3.22\% \\
+\midrule
+Fcst-Recourse (margin=0 mV, DOE$\le$15\%) & 26.2\% [23.5, 29.0] & 6.33 & 1.0809 & 0.81\% [0.78, 0.83] & 3.22\% \\
+Fcst-Recourse (margin=6 mV, DOE$\le$15\%) & 5.8\% [4.4, 7.4] & 2.27 & 1.0791 & 1.01\% [0.98, 1.04] & 3.22\% \\
+Fcst-Recourse (margin=9 mV, DOE$\le$15\%) & 1.4\% [0.8, 2.3] & 0.03 & 1.0751 & 1.24\% [1.20, 1.28] & 3.22\% \\
+Fcst-Recourse (margin=12 mV, DOE$\le$15\%) & 0.0\% [0.0, 0.4] & 0.00 & 1.0691 & 1.52\% [1.47, 1.56] & 3.22\% \\
+\midrule
+Sunrise $\mathrm{SOC}_0$ = 10\% & 1.4\% [0.8, 2.3] & 0.03 & 1.0751 & 1.24\% [1.20, 1.28] & 3.22\% \\
+Sunrise $\mathrm{SOC}_0$ = 50\% & 1.4\% [0.8, 2.3] & 0.03 & 1.0751 & 1.95\% [1.91, 1.99] & 3.22\% \\
+Sunrise $\mathrm{SOC}_0$ = 70\% & 1.4\% [0.8, 2.3] & 0.03 & 1.0751 & 2.37\% [2.33, 2.41] & 3.22\% \\
+Heavy-Tail Student-t ($\nu{=}4$) & 2.7\% [1.8, 3.9] & 0.12 & 1.0948 & 1.24\% [1.21, 1.28] & 3.19\% \\
+Neg. PV-Load Corr ($\rho{=}-0.30$) & 1.7\% [1.0, 2.7] & 0.04 & 1.0757 & 1.26\% [1.22, 1.30] & 3.26\% \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\begin{minipage}{\textwidth}\scriptsize
+8,760-h continuous-SOC AC-PF audit on recommended designs: IEEE-33: 0/8,760 viol., $U_{\max}=1.0680$, EFC$=264$/yr ($\Delta$rev$=-4.4\%$); IEEE-69: 0/8,760 viol., $U_{\max}=1.0680$, EFC$=258$/yr ($\Delta$rev$=-3.3\%$); Oberrhein-108: 0/8,760 viol., $U_{\max}=1.0480$, EFC$=258$/yr ($\Delta$rev$=-3.7\%$).
+\end{minipage}
+\end{table*}

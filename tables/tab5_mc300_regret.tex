@@ -1,0 +1,31 @@
+\begin{table*}[t]
+\centering
+\caption{Ex-ante zoning performance across 300 randomized brownfield deployments (100 deployments per feeder, uniform tariff, 1.30~CNY/Wh, $c_{\mathrm{tel}}=25$~kCNY/site).}
+\label{tab:mc300}
+\footnotesize
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+Feeder & Ex-Ante Rule & Feas. & Mean & Op. Regret vs. Oracle & Net Gain vs. Opt-All & Rule-vs.-Rule Gain\textsuperscript{a} & KKT Bound \\
+       &              & (\%)  & Exempt & Med. / P90 / Max (\%) & Med. M~CNY (Win \%) & Med. M~CNY (Win \%) & Med. (M~CNY) \\
+\midrule
+\multirow{4}{*}{IEEE-33} & \textbf{RSC (Proposed)} & 100\% & 28.9\% & 1.07\% / 3.33\% / 5.65\% & +0.09 (90\%) & +0.15 (97\%) & 0.03 \\
+ & $k$-Means ($k{=}3$) & 100\% & 100.0\% & 16.91\% / 22.07\% / 30.19\% & -0.79 (0\%) & -- & -- \\
+ & $k$-Means ($k{=}4$) & 100\% & 100.0\% & 16.91\% / 22.07\% / 30.19\% & -0.79 (0\%) & -- & -- \\
+ & $U_{\mathrm{base}}$ Threshold & 100\% & 99.2\% & 16.45\% / 21.34\% / 30.19\% & -0.77 (0\%) & -- & -- \\
+\midrule
+\multirow{4}{*}{IEEE-69} & \textbf{RSC (Proposed)} & 100\% & 43.9\% & 1.29\% / 8.51\% / 13.54\% & +0.22 (97\%) & +0.60 (100\%) & 0.04 \\
+ & $k$-Means ($k{=}3$) & 100\% & 95.1\% & 12.77\% / 21.98\% / 29.13\% & +0.16 (84\%) & -- & -- \\
+ & $k$-Means ($k{=}4$) & 100\% & 95.1\% & 12.77\% / 21.98\% / 29.13\% & +0.16 (84\%) & -- & -- \\
+ & $U_{\mathrm{base}}$ Threshold & 100\% & 87.8\% & 11.78\% / 15.80\% / 26.50\% & +0.18 (87\%) & -- & -- \\
+\midrule
+\multirow{4}{*}{Oberrhein-108} & \textbf{RSC (Proposed)} & 100\% & 35.5\% & 1.61\% / 3.08\% / 3.92\% & -0.01 (45\%) & +0.16 (89\%) & 0.05 \\
+ & $k$-Means ($k{=}3$) & 100\% & 98.0\% & 14.24\% / 20.45\% / 26.94\% & -2.48 (0\%) & -- & -- \\
+ & $k$-Means ($k{=}4$) & 100\% & 98.8\% & 14.24\% / 20.45\% / 26.94\% & -2.49 (0\%) & -- & -- \\
+ & $U_{\mathrm{base}}$ Threshold & 100\% & 64.3\% & 4.21\% / 7.16\% / 11.95\% & -0.29 (12\%) & -- & -- \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\begin{minipage}{\textwidth}\scriptsize
+\textsuperscript{a}Combined NPV gain of Zonal Mandate over Uniform Mandate on new PV capacity under RSC zoning. All 300 RSC Green zones are root-contiguous.
+\end{minipage}
+\end{table*}

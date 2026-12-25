@@ -1,0 +1,40 @@
+\begin{table*}[t]
+\centering
+\caption{Like-for-like policy comparison across all three feeders under the Binding-Mandate regime (1.30~CNY/Wh, uniform TOU tariff, $\mathrm{DC/AC}=1.20$, $c_{\mathrm{tel}}=25$~kCNY/site). Mandates apply strictly to new PV capacity ($0.40$~MWh/MW$_{\mathrm{dc}}$).}
+\label{tab:main_strategies}
+\footnotesize
+\setlength{\tabcolsep}{3.8pt}
+\begin{tabular}{@{}llccccccc@{}}
+\toprule
+Feeder & Strategy & New PV & BESS & Ctrl. & Curt. & Investor $\Delta$NPV & DSO NPV & Combined \\
+($c_{\mathrm{tel}}^*$, kCNY/site)\textsuperscript{a} & & (MW$_{\mathrm{dc}}$) & (MWh) & Sites & (\%) & M~CNY (Inc. IRR) & (M~CNY) & NPV (M~CNY) \\
+\midrule
+\multirow{7}{*}{\shortstack[l]{IEEE-33\\\scriptsize($c_{\mathrm{tel}}^*=8.0$)}} & All-Feeder Control (No BESS) & 3.37 & 0.00 & 13 & 0.53\% & 9.09 (14.1\%) & -0.22 & 8.87 \\
+ & Zonal Control (No BESS) & 3.37 & 0.00 & 9 & 0.52\% & 9.09 (14.1\%) & -0.06 & 9.03 \\
+ & Uniform Mandate (New PV) & 3.61 & 1.44 & 13 & 0.60\% & 9.23 (12.8\%) & -0.13 & 9.10 \\
+ & \textbf{Zonal Mandate (New PV)} & 3.61 & 0.88 & 9 & 0.59\% & 9.31 (13.2\%) & -0.01 & \textbf{9.30} \\
+ & Zonal BESS / All Control & 3.58 & 3.09 & 13 & 0.20\% & 9.19 (12.0\%) & +0.31 & 9.50 \\
+ & \textbf{Zonal BESS / Zonal Control} & 3.57 & 3.09 & 9 & 0.20\% & 9.19 (12.0\%) & +0.47 & \textbf{9.66} \\
+ & Unrestricted Optimal & 3.58 & 3.69 & 13 & 0.20\% & 9.22 (11.8\%) & +0.33 & 9.55 \\
+\midrule
+\multirow{7}{*}{\shortstack[l]{IEEE-69\\\scriptsize($c_{\mathrm{tel}}^*=2.7$)}} & All-Feeder Control (No BESS) & 2.81 & 0.00 & 14 & 0.47\% & 7.09 (13.6\%) & -0.83 & 6.26 \\
+ & Zonal Control (No BESS) & 2.81 & 0.00 & 9 & 0.48\% & 7.08 (13.6\%) & -0.57 & 6.51 \\
+ & Uniform Mandate (New PV) & 3.13 & 1.25 & 14 & 0.61\% & 7.16 (12.1\%) & -0.77 & 6.39 \\
+ & \textbf{Zonal Mandate (New PV)} & 3.13 & 0.73 & 9 & 0.65\% & 7.19 (12.5\%) & -0.53 & \textbf{6.66} \\
+ & Zonal BESS / All Control & 3.14 & 2.58 & 14 & 0.19\% & 7.21 (11.5\%) & -0.35 & 6.85 \\
+ & \textbf{Zonal BESS / Zonal Control} & 3.14 & 2.58 & 9 & 0.19\% & 7.20 (11.5\%) & -0.10 & \textbf{7.11} \\
+ & Unrestricted Optimal & 3.15 & 3.08 & 14 & 0.18\% & 7.23 (11.3\%) & -0.33 & 6.91 \\
+\midrule
+\multirow{7}{*}{\shortstack[l]{Oberrhein-108\\\scriptsize($c_{\mathrm{tel}}^*=7.8$)}} & All-Feeder Control (No BESS) & 19.97 & 0.00 & 24 & 0.17\% & 72.13 (16.6\%) & -0.79 & 71.34 \\
+ & Zonal Control (No BESS) & 19.97 & 0.00 & 14 & 0.17\% & 72.13 (16.6\%) & -0.39 & 71.74 \\
+ & Uniform Mandate (New PV) & 15.92 & 6.37 & 24 & 0.04\% & 70.66 (17.3\%) & +0.23 & 70.90 \\
+ & \textbf{Zonal Mandate (New PV)} & 16.97 & 3.66 & 14 & 0.04\% & 71.13 (17.4\%) & +0.46 & \textbf{71.58} \\
+ & Zonal BESS / All Control & 19.97 & 7.08 & 24 & 0.04\% & 72.45 (15.5\%) & +0.16 & 72.61 \\
+ & \textbf{Zonal BESS / Zonal Control} & 19.97 & 7.08 & 14 & 0.04\% & 72.45 (15.5\%) & +0.55 & \textbf{73.00} \\
+ & Unrestricted Optimal & 19.97 & 9.73 & 24 & 0.04\% & 72.70 (15.2\%) & +0.32 & 73.02 \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\begin{minipage}{\textwidth}\scriptsize
+\textsuperscript{a}Break-even telemetry capex $c_{\mathrm{tel}}^*$ (kCNY/site, with 10\%/yr O\&M) above which Green-zone control exemption is strictly net-positive. All rows satisfy exact nonlinear AC power flow limits.
+\end{minipage}
+\end{table*}
