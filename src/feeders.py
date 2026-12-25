@@ -1,23 +1,6 @@
 """
-V6 Three-Feeder Radial Distribution Benchmark Suite & 8,760-Hour Profile Generator.
-
-Feeders:
-  1. IEEE-33 (12.66 kV, 33 buses, 32 branches, Baran & Wu 1989)
-     - 6.3 MVA substation, U_lim = [0.93, 1.07] p.u. (GB/T 12325 MV limit), default U0 = 1.02 p.u.
-  2. IEEE-69 (12.66 kV, 69 buses, 68 branches, MATPOWER case69 / Baran & Wu 1989)
-     - 6.3 MVA substation, U_lim = [0.93, 1.07] p.u., default U0 = 1.02 p.u.
-  3. Oberrhein-108 (20 kV, 108 buses, 107 radial branches, pandapower mv_oberrhein Sub. 319)
-     - Real German 20 kV open-ring MV network operated radially (2 main feeders, 63.8 km,
-       unmodified utility impedances & conductor ampacities, 86 loads = 33.79 MW,
-       93 brownfield DER sites = 12.17 MW), 25 MVA 110/20 kV substation (20 MW reverse cap),
-       U_lim = [0.95, 1.05] p.u. (VDE-AR-N 4110 / EN 50160 MV operational planning band),
-       default U0 = 1.02 p.u.
-
-Also provides:
-  - Matched 5-representative-day planning profiles (120 h, ~1,300 h/yr PV EFLH)
-  - Calibrated 8,760-hour full-year hourly irradiance & load time series (Markov cloud states
-    + seasonal solar geometry + weekday/weekend load variation) for full-year validation
-  - Batched exact nonlinear AC power flow (fixed-point DistFlow + pandapower NR cross-check)
+Three-Feeder Radial Distribution Benchmark Suite (IEEE-33, IEEE-69, Oberrhein-108)
+and Batched Exact Nonlinear Backward/Forward Sweep AC Power Flow.
 """
 
 import copy

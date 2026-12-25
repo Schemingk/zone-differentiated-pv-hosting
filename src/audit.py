@@ -1,15 +1,5 @@
 """
-V7 Strict Forensic Audit Script (Zero-Tolerance Verification of All Data, Theorems & LaTeX).
-
-Checks:
-  1. Strict 0.1 mV (1e-4 p.u.) AC-PF feasibility across EVERY feasible row of all CSVs.
-  2. Proposition 1 Primal-Projection Global Upper Bound: ZERO violations across ablation grid,
-     main policy tables, and all 450 Monte Carlo draws (300 wholesale + 150 retail).
-  3. Exact Rockafellar-Uryasev CVaR95 mathematical consistency & all 4 SOC0 rows + min AC voltage.
-  4. 5-Year Real Measured ERA5 completeness (87,648 weather rows, 210 paired evaluation rows).
-  5. Exact IEEE-33 174-state contiguous Oracle completeness (348 rows across 2 tariffs).
-  6. Manuscript & Supplement LaTeX hygiene: zero forbidden meta-language, zero version leaks,
-     zero undefined refs/citations, zero Table 1 checkmarks, <=9 columns in all tables.
+Strict Forensic Audit Script for Numerical, Theoretical, and LaTeX Verification.
 """
 
 import glob

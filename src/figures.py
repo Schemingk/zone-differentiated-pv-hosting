@@ -1,13 +1,5 @@
 """
-V7 Publication-Grade Double-Column Figure Suite (Elsevier EPSR Standard, 300 DPI PNG + Vector PDF).
-
-Generates 6 clean, colorblind-safe (Okabe-Ito) figures strictly from frozen CSVs in `results/`:
-  Fig. 1: Radial topology & ex-ante RSC cutset zoning across all 3 feeders (IEEE-33, IEEE-69, Oberrhein-108)
-  Fig. 2: Three-tier interconnection comparison (Exempt / Autonomous Local / Telemetered + OLTC Stacking)
-  Fig. 3: Dual-valuation Stakeholder NPV & Investor Best-Response Equilibrium vs. Social Planner
-  Fig. 4: 300-run Queue-Aware MC comparators, Exact 174-State IEEE-33 Oracle, & Prop. 1 Upper Bound Audit
-  Fig. 5: Exact Rockafellar-Uryasev CVaR95 Pareto Frontier & Paired 5-Year Real ERA5 (2019-2023) CIs
-  Fig. 6: Multi-Tariff BESS Capex Phase Transition & RSC Peeling/Margin Ablation Heatmap
+Publication-Grade Double-Column Figure Suite (300-DPI PNG and Vector PDF).
 """
 
 import os

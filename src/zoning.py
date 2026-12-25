@@ -1,24 +1,7 @@
 """
-V7 Ex-Ante Resistance-Sensitivity Cutset (RSC) Zoning, Queue-Aware & Network-Partitioning
-Comparators, Exact Contiguous Oracle Enumeration, and Oberrhein Switching Reconfiguration.
-
-Upgrades over V6:
-  1. Clean binary zoning (Stiff-Exempt G vs. Managed M = N \\ G) without vestigial
-     diagnostic tiers in the main algorithm; rigorously defines U_prosp_VV for Supplement S1.
-  2. Extracts exact cutset boundary roots K = {k in M : p(k) in G} and subtree memberships
-     T_k for Lemma 1 (Radial Cutset Uniformity) and Proposition 1 (Primal-Projection Upper Bound).
-  3. Full peeling ablation toggle (`enable_peeling`) and parameter grid support
-     (dU_m, dU_c, tau_th), logging exact thermal-screen triggers and full runtime breakdown.
-  4. Fair SAME-INFORMATION (queue-aware U_prosp) comparators from power-system partitioning
-     literature:
-       - RSC (No-Peeling ablation)
-       - Plain U_prosp Threshold (non-contiguous, no coupling guard)
-       - Queue-Aware k-Means on [R_jj, U_prosp] with radial contiguity repair
-       - Electrical-Distance Modularity Partitioning (Chai et al., IEEE TPWRS 2018) on U_prosp
-       - Spectral Sensitivity Clustering (Sanchez-Garcia et al., IEEE TPWRS 2014) on U_prosp
-       - Queue-Blind U_base Threshold (single reference separating queue info vs. algorithm)
-  5. Exact exhaustive enumeration of ALL 174 distinct root-connected candidate partitions on IEEE-33.
-  6. Authentic radial switching reconfiguration builder for pandapower `mv_oberrhein` Sub. 319.
+Ex-Ante Radial Sensitivity-Cutset (RSC) Zoning, Queue-Aware & Graph-Partitioning
+Comparators, Exact 174-State Contiguous Oracle Enumeration (IEEE-33), and N-0 Feasible
+Oberrhein-108 Radial Tie-Switch Reconfiguration Builder.
 """
 
 from dataclasses import dataclass, field

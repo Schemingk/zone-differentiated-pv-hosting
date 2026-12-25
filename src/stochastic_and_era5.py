@@ -1,20 +1,7 @@
 """
-V7 Stochastic Operational Audit (Fixed Exact Rockafellar-Uryasev CVaR95, Severe-Tail Sweep,
-AC Min Voltage Audit) & Paired 5-Year Real Measured ERA5 (2019-2023) 8,760-h Re-Evaluation.
-
-Directly resolves Round 6 Review Flaw 3, Flaw 5, and Inconsistencies #4 & #5:
-  1. Exact Rockafellar-Uryasev CVaR95: mean overvoltage exceedance (mV) over the worst
-     ceil(0.05 * N) = 50 trajectories (eliminates V6's q95=0 bug when VVP < 5%).
-  2. Reports AC min voltage alongside AC max voltage across every mode, includes all 4
-     sunrise SOC0 rows (10%, 25%, 50%, 70%), and sweeps forecast margin (9..20 mV) under
-     heavy-tailed Student-t(nu=4) stress alongside compliant Local IEEE 1547 droop.
-  3. Replaces calibrated synthetic Markov weather with 5 full historical years (2019-2023,
-     43,824 real measured hours) of ECMWF ERA5 hourly reanalysis irradiance & temperature
-     (`results/era5_weather_2019_2023.csv`, Nanjing CN & Karlsruhe/Oberrhein DE).
-  4. Runs PAIRED multi-year 8,760-h re-evaluation of ALL strategies on identical weather
-     years, reporting BOTH uncorrected open-loop violations AND closed-loop correction
-     effort (Mvarh, curtailed MWh, residual violations) plus paired cross-year NPV differences
-     with 95% Student-t confidence intervals (dropping any "0/8,760 by construction" claim).
+Stochastic Tail-Risk Operational Audit (Exact Rockafellar-Uryasev CVaR95, Heavy-Tail
+Student-t(4) Sweep, Hybrid Forecast-DOE + Local IEEE 1547-2018 Backstop) and Paired
+5-Year Historical ECMWF ERA5 (2019-2023) Chronological Continuous-SOC AC-PF Evaluator.
 """
 
 import os
@@ -370,7 +357,7 @@ def run_v7_stochastic_audit(
     bess_mask: np.ndarray,
     n_traj: int = 1000,
 ) -> pd.DataFrame:
-    """Full V7 stochastic operational audit with exact CVaR95, min AC U, all 4 SOC0 rows, Student-t sweep, and Hybrid DOE+Local Backstop."""
+    """Complete stochastic operational audit with exact CVaR95, min AC U, all 4 SOC0 rows, Student-t sweep, and Hybrid DOE+Local Backstop."""
     day_sl = slice(96, 120)
     pv_prof_24 = fb.pv_profile_pu[day_sl]
     pl_24 = fb.p_load_mw[day_sl]

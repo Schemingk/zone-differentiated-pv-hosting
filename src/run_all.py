@@ -1,20 +1,20 @@
 """
-V7 Modular Master Experiment Runner for Elsevier EPSR Manuscript.
+Modular Master Experiment Runner for Full Numerical Reproduction.
 
-Run modular blocks cleanly to avoid long monolithic wall-clock stalls:
-  python src/v7_run_all.py --block1
-  python src/v7_run_all.py --block2
-  python src/v7_run_all.py --block3
-  python src/v7_run_all.py --mc-feeder ieee33 --tariff wholesale --draws 100
-  python src/v7_run_all.py --mc-feeder ieee69 --tariff wholesale --draws 100
-  python src/v7_run_all.py --mc-feeder oberrhein --tariff wholesale --draws 100
-  python src/v7_run_all.py --mc-feeder ieee33 --tariff uniform_retail --draws 50
-  python src/v7_run_all.py --mc-feeder ieee69 --tariff uniform_retail --draws 50
-  python src/v7_run_all.py --mc-feeder oberrhein --tariff uniform_retail --draws 50
-  python src/v7_run_all.py --merge-mc
-  python src/v7_run_all.py --block5-stoch
-  python src/v7_run_all.py --block5-era5
-  python src/v7_run_all.py --block6
+Usage examples:
+  PYTHONPATH=src python src/run_all.py --block1
+  PYTHONPATH=src python src/run_all.py --block2
+  PYTHONPATH=src python src/run_all.py --block3
+  PYTHONPATH=src python src/run_all.py --mc-feeder ieee33 --tariff wholesale --draws 100
+  PYTHONPATH=src python src/run_all.py --mc-feeder ieee69 --tariff wholesale --draws 100
+  PYTHONPATH=src python src/run_all.py --mc-feeder oberrhein --tariff wholesale --draws 100
+  PYTHONPATH=src python src/run_all.py --mc-feeder ieee33 --tariff uniform_retail --draws 50
+  PYTHONPATH=src python src/run_all.py --mc-feeder ieee69 --tariff uniform_retail --draws 50
+  PYTHONPATH=src python src/run_all.py --mc-feeder oberrhein --tariff uniform_retail --draws 50
+  PYTHONPATH=src python src/run_all.py --merge-mc
+  PYTHONPATH=src python src/run_all.py --block5-stoch
+  PYTHONPATH=src python src/run_all.py --block5-era5
+  PYTHONPATH=src python src/run_all.py --block6
 """
 
 import argparse

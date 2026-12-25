@@ -1,9 +1,6 @@
 """
-V7 Compact Publication-Grade LaTeX Table Generator (Elsevier EPSR Double-Column Standard).
-
-All main tables adhere strictly to <= 9 columns, booktabs rules, wrapped minipage notes,
-zero self-serving checkmarks, and direct frozen-CSV sourcing from `results/`.
-Also exports Supplement Tables S1-S6 for `manuscripts/supplementary.tex`.
+Automated LaTeX Table Generator for Main Manuscript (Tables 1-9) and Supplementary
+Material (Tables S1-S6) sourced directly from frozen CSV files in `results/`.
 """
 
 import os

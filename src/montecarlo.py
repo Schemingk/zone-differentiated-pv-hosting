@@ -1,11 +1,10 @@
 """
-V7 Randomized Brownfield & Queue-Aware Monte Carlo Benchmark (300 Draws: 100 per Feeder).
+Queue-Aware Randomized Brownfield & Pending-Queue Monte Carlo Benchmark Engine.
 
-Addresses Round 6 Review P0-1 (Proposition 1 Global Upper Bound verified across all 300 draws),
-P0-2 (Peeling ON/OFF ablation + Fair Same-Information U_prosp & Literature Partitioning Comparators:
-Electrical-Distance Modularity per Chai et al. IEEE TPWRS 2018 & Spectral Sensitivity per
-Sanchez-Garcia et al. IEEE TPWRS 2014 + Queue-Blind Reference), and P0-4 (exact regret denominator
-reporting in both M CNY and % alongside Net Gain vs Opt-All).
+Evaluates RSC zoning (peeling ON/OFF), same-information prospective-voltage partitioning
+comparators (threshold, k-means, modularity [Chai et al., IEEE TPWRS 2018], spectral
+clustering [Sanchez-Garcia et al., IEEE TPWRS 2014]), queue-blind baseline, and
+Proposition 1 primal-projection upper bound certification across all draws.
 """
 
 import os

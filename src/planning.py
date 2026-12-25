@@ -1,14 +1,6 @@
 """
-V7 Techno-Economic Planning Engine:
-  1. Strict AC-PF feasibility (6 mV lower-voltage buffer on 12.66 kV, 3 mV on 20 kV -> 0.0 mV slop).
-  2. Dual economic perspectives side-by-side: Wholesale-Only (zero retail transfer),
-     Uniform Retail TOU (2.7:1 peak/valley), and Compressed Retail TOU (2.0:1 peak/valley).
-  3. Lemma 1 (Radial Cutset Uniform Coupling) + Proposition 1 (Rigorous Primal-Projection
-     Upper Bound on Operational Regret) + complementary first-order dual lower estimate.
-  4. Autonomous Local IEEE 1547-2018 Volt-Var & Volt-Var+Volt-Watt baselines (zero telemetry),
-     OLTC + Local-VV, OLTC + RSC Zonal stacked hierarchy, and Greedy Min-Cost Reconductoring.
-  5. Investor Best-Response Equilibrium (maximizing strictly Investor dNPV under fixed DSO rules,
-     including Zonal Grid-Value BESS Credits funded from DSO loss savings) vs. Social Planner.
+Multi-Season Convex LinDistFlow Planning Engine, Exact AC-PF Verification,
+Proposition 1 Primal-Projection Upper Bound, Three-Tier Baselines, and Investor Equilibria.
 """
 
 import copy
@@ -338,7 +330,7 @@ def solve_v7_strategy(
     return_arrays: bool = True,
 ) -> Dict:
     """
-    Solve V7 convex planning QP (Social Planner OR Investor Best-Response Equilibrium)
+    Solve convex planning QP (Social Planner OR Investor Best-Response Equilibrium)
     with strict AC-PF lower/upper buffers and exact QP objective extraction for Proposition 1.
     """
     v0 = fb.v0_pu if v0_pu is None else float(v0_pu)
@@ -1155,7 +1147,7 @@ def solve_greedy_mincost_reconductoring(
     brownfield_ref: Optional[Dict[str, float]] = None,
 ) -> Dict:
     """
-    Fair Minimum-Cost Targeted Segment Reconductoring baseline (fixes V6's 13-34 km straw man!).
+    Greedy Minimum-Cost Targeted Bottleneck Segment Reconductoring baseline.
     Ranks branches by prospective bottleneck leverage (cumulative unhosted downstream PV * r_j / L_j)
     and evaluates targeted subsets of size k in {0, 1, 2, 3, 4, 6, 8, 12} (plus the minimal thermal
     upgrade set if any branch is thermally binding), selecting the strictly NPV-optimal segment subset!

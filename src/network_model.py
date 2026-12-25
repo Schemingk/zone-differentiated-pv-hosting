@@ -33,9 +33,9 @@ ZONE_BUSES_1IDX: Dict[str, List[int]] = {
 }
 
 ZONE_LABELS_CN: Dict[str, str] = {
-    "Zone1": "分区1（首端工业高负荷区）",
-    "Zone2": "分区2（中段商住混合区）",
-    "Zone3": "分区3（末端农村轻负荷长馈线区）",
+    "Zone1": "Zone 1 (Upstream Industrial High-Load)",
+    "Zone2": "Zone 2 (Midstream Commercial/Mixed)",
+    "Zone3": "Zone 3 (Downstream Rural Light-Load)",
 }
 
 ZONE_LABELS_EN: Dict[str, str] = {
@@ -140,7 +140,7 @@ def build_five_day_profiles() -> Tuple[List[str], List[str], np.ndarray, np.ndar
     Calibrated to ~1,300 h/yr PV EFLH (central/eastern China) with 0.92 p.u. extreme peak.
     """
     season_names = ["Spring", "Summer", "Autumn", "Winter", "SunnyPeak"]
-    season_names_cn = ["春季典型日", "夏季典型日", "秋季典型日", "冬季典型日", "晴空高发日"]
+    season_names_cn = ["Spring", "Summer", "Autumn", "Winter", "SunnyPeak"]
     day_weights = np.array([70.0, 65.0, 85.0, 85.0, 60.0])  # Sum = 365 days (60 clear-sky peak days/yr)
 
     hours = np.arange(24, dtype=float)
