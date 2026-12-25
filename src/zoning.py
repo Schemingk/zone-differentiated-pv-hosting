@@ -1,7 +1,10 @@
 """
-Ex-Ante Radial Sensitivity-Cutset (RSC) Zoning, Queue-Aware & Graph-Partitioning
-Comparators, Exact 174-State Contiguous Oracle Enumeration (IEEE-33), and N-0 Feasible
-Oberrhein-108 Radial Tie-Switch Reconfiguration Builder.
+Ex-Ante Radial Sensitivity-Cutset (RSC) Zoning over Multi-Hour Critical Set T_crit,
+Exact AC Coupling Linearization Audit, Queue-Aware & Graph-Partitioning Comparators,
+Exact 174-State Contiguous Oracle (IEEE-33), and N-0 Feasible Oberrhein Reconfiguration.
+
+All voltage margins and couplings are strictly expressed in milli-per-unit
+(1 mp.u. = 1e-3 p.u. = 0.1% of nominal voltage: 12.66 V at 12.66 kV, 20.0 V at 20 kV).
 """
 
 from dataclasses import dataclass, field
@@ -15,10 +18,11 @@ import pandapower.networks as pn
 from fast_hc import RadialDistFlowModel, build_radial_distflow
 from network_model import build_five_day_profiles
 from feeders import FeederBenchmark, batched_exact_ac_pf, build_feeder_oberrhein108
+from era5_calibration import build_calibrated_feeder, calibrate_feeder_from_era5
 
 
 @dataclass
-class ZoningPartitionV7:
+class ZoningPartition:
     method_name: str
     green_mask: np.ndarray            # (N,) bool: Stiff-Exempt G
     managed_mask: np.ndarray          # (N,) bool: Managed M = ~G
@@ -35,6 +39,8 @@ class ZoningPartitionV7:
     subtree_members: Dict[int, np.ndarray]  # k -> boolean mask of subtree T_k inside M
     zoning_only_ms: float
     ac_pf_plus_zoning_ms: float
+    ac_lin_err_pu: float = 0.0
+    n_crit_hours: int = 1
 
 
 def _build_children(model: RadialDistFlowModel) -> Tuple[List[int], List[List[int]]]:
@@ -104,6 +110,51 @@ def _extract_cutset_subtrees(
     return cutset_roots, subtrees
 
 
+def _select_critical_hours(
+    fb: FeederBenchmark, target_pv: np.ndarray, dc_ac_ratio: float = 1.20, n_crit: int = 5
+) -> np.ndarray:
+    """
+    Select a compact critical hour set T_crit (up to n_crit distinct daytime hours) covering:
+      1. Maximum feeder-wide net active export sum_j(P_prosp - P_load),
+      2. Maximum class-specific (residential/mixed/industrial) solar-minus-load ratio,
+      3. Maximum PV capacity factor hour.
+    """
+    s_inv_tgt = target_pv / dc_ac_ratio
+    p_pv_tgt = np.minimum(np.outer(fb.pv_profile_pu, target_pv), s_inv_tgt[None, :])
+    day_h = np.where(fb.pv_profile_pu > 0.25)[0]
+    if len(day_h) == 0:
+        return np.array([int(np.argmax(fb.pv_profile_pu))], dtype=int)
+
+    chosen: List[int] = []
+    # 1) Max feeder net export
+    net_exp = np.sum(p_pv_tgt[day_h] - fb.p_load_mw[day_h], axis=1)
+    for idx in np.argsort(-net_exp):
+        h = int(day_h[idx])
+        if h not in chosen:
+            chosen.append(h)
+            break
+    # 2) Per-load-class worst solar-minus-load hour
+    for c in (2, 1, 0):
+        c_idx = np.where(fb.load_class_idx == c)[0]
+        if len(c_idx) == 0:
+            continue
+        score = np.sum(p_pv_tgt[day_h][:, c_idx] - fb.p_load_mw[day_h][:, c_idx], axis=1)
+        h = int(day_h[int(np.argmax(score))])
+        if h not in chosen:
+            chosen.append(h)
+    # 3) Max PV availability & remaining top net-export hours up to n_crit
+    h_pv = int(np.argmax(fb.pv_profile_pu))
+    if h_pv not in chosen:
+        chosen.append(h_pv)
+    for idx in np.argsort(-net_exp):
+        if len(chosen) >= n_crit:
+            break
+        h = int(day_h[idx])
+        if h not in chosen:
+            chosen.append(h)
+    return np.array(chosen[:n_crit], dtype=int)
+
+
 def _prospective_state(
     fb: FeederBenchmark,
     base_pv_mw: Optional[np.ndarray] = None,
@@ -111,56 +162,84 @@ def _prospective_state(
     dc_ac_ratio: float = 1.20,
     q_max_ratio: float = 0.44,
     v0_pu: Optional[float] = None,
+    n_crit: int = 5,
 ) -> Dict:
-    """Compute exact baseline AC-PF, prospective unmitigated voltage U_prosp, thermal loading, and U_prosp_VV."""
+    """
+    Evaluate exact nonlinear AC-PF across the critical hour set T_crit (|T_crit| <= 5):
+      - U_base_i  = max_{t in T_crit} U_AC(base PV, t)
+      - U_prosp_i = max_{t in T_crit} U_AC(target PV, unity PF, t)
+      - ld_prosp  = max_{t in T_crit} loading_AC(target PV, unity PF, t)
+      - U_prosp_VV = max_{t in T_crit} U_AC(target PV, Q = -0.44 S_inv, t)
+    """
     t0 = time.perf_counter()
     model = fb.model
     v0 = fb.v0_pu if v0_pu is None else float(v0_pu)
     base_pv = fb.base_pv_mw if base_pv_mw is None else np.asarray(base_pv_mw, dtype=float)
     target_pv = fb.target_pv_mw if target_pv_mw is None else np.asarray(target_pv_mw, dtype=float)
-    pending_pv = np.maximum(target_pv - base_pv, 0.0)
 
-    t_pk = int(np.argmax(fb.pv_profile_pu))
-    gamma_pk = float(fb.pv_profile_pu[t_pk])
-    ac_cap_factor = min(gamma_pk, 1.0 / dc_ac_ratio)
+    t_crit = _select_critical_hours(fb, target_pv, dc_ac_ratio=dc_ac_ratio, n_crit=n_crit)
+    g_c = fb.pv_profile_pu[t_crit]  # (K,)
 
-    # Single peak-hour exact AC-PF (fast, ex-ante)
     s_inv_base = base_pv / dc_ac_ratio
-    p_pv_base_pk = np.minimum(gamma_pk * base_pv, s_inv_base)
-    vm_pk, _, _, _ = batched_exact_ac_pf(
-        model, v0, p_pv_base_pk - fb.p_load_mw[t_pk], -fb.q_load_mvar[t_pk]
+    p_pv_base_c = np.minimum(np.outer(g_c, base_pv), s_inv_base[None, :])
+    s_inv_tgt = target_pv / dc_ac_ratio
+    p_pv_tgt_c = np.minimum(np.outer(g_c, target_pv), s_inv_tgt[None, :])
+    dp_pend_c = np.maximum(p_pv_tgt_c - p_pv_base_c, 0.0)
+
+    # Exact nonlinear AC-PF across T_crit (vectorized single batch!)
+    vm_base_c, _, _, _ = batched_exact_ac_pf(
+        model, v0, p_pv_base_c - fb.p_load_mw[t_crit], -fb.q_load_mvar[t_crit]
     )
-    u_base_pk = vm_pk[0]
+    vm_prosp_c, ld_prosp_c, _, _ = batched_exact_ac_pf(
+        model, v0, p_pv_tgt_c - fb.p_load_mw[t_crit], -fb.q_load_mvar[t_crit]
+    )
     t_ac = time.perf_counter()
 
-    dp_pend = ac_cap_factor * pending_pv
-    u_prosp = np.sqrt(np.maximum(u_base_pk ** 2 + 2.0 * (model.R @ dp_pend), 0.1))
+    # Optional diagnostic reactive-deficit AC-PF (Supplement S1.3)
+    q_vv_c = np.tile((-q_max_ratio * s_inv_tgt)[None, :], (len(t_crit), 1))
+    p_vv_c = np.minimum(p_pv_tgt_c, np.sqrt(max(1.0 - q_max_ratio ** 2, 0.0)) * s_inv_tgt[None, :])
+    vm_vv_c, _, _, _ = batched_exact_ac_pf(
+        model, v0, p_vv_c - fb.p_load_mw[t_crit], q_vv_c - fb.q_load_mvar[t_crit]
+    )
 
-    # Prospective branch thermal loading (%)
-    s_inv_tgt = target_pv / dc_ac_ratio
-    p_pv_tgt_pk = np.minimum(gamma_pk * target_pv, s_inv_tgt)
-    p_net_tgt = p_pv_tgt_pk - fb.p_load_mw[t_pk]
-    q_net_tgt = -fb.q_load_mvar[t_pk]
-    P_br = -(model.B @ p_net_tgt)
-    Q_br = -(model.B @ q_net_tgt)
-    ld_prosp_pct = np.sqrt(P_br ** 2 + Q_br ** 2) / np.maximum(model.s_max_mva, 1e-9) * 100.0
-
-    # Rigorously defined U_prosp_VV (full reactive absorption Q = -q_max_ratio * S_inv on target PV)
-    q_vv_pk = -q_max_ratio * s_inv_tgt
-    p_vv_pk = np.minimum(p_pv_tgt_pk, np.sqrt(max(1.0 - q_max_ratio ** 2, 0.0)) * s_inv_tgt)
-    dp_vv = p_vv_pk - p_pv_base_pk
-    u_prosp_vv = np.sqrt(np.maximum(u_base_pk ** 2 + 2.0 * (model.R @ dp_vv + model.X @ q_vv_pk), 0.1))
+    # Worst-hour peak index for exact AC perturbation error audit
+    k_worst = int(np.argmax(np.max(vm_prosp_c, axis=1)))
 
     return {
         "v0": v0,
-        "u_base_pk": u_base_pk,
-        "dp_pend": dp_pend,
-        "u_prosp": u_prosp,
-        "u_prosp_vv": u_prosp_vv,
-        "ld_prosp_pct": ld_prosp_pct,
+        "t_crit": t_crit,
+        "k_worst": k_worst,
+        "p_pv_base_c": p_pv_base_c,
+        "p_pv_tgt_c": p_pv_tgt_c,
+        "vm_prosp_c": vm_prosp_c,
+        "u_base_pk": np.max(vm_base_c, axis=0),
+        "dp_pend": np.max(dp_pend_c, axis=0),
+        "dp_pend_worst": dp_pend_c[k_worst],
+        "u_prosp": np.max(vm_prosp_c, axis=0),
+        "u_prosp_vv": np.max(vm_vv_c, axis=0),
+        "ld_prosp_pct": np.max(ld_prosp_c, axis=0),
         "t0": t0,
         "t_ac": t_ac,
     }
+
+
+def compute_ac_coupling_linearization_error(
+    fb: FeederBenchmark, st: Dict, green_mask: np.ndarray, managed_mask: np.ndarray
+) -> float:
+    """Verify max_{i in M} |Delta U_i^{lin} - Delta U_i^{AC}| (p.u.) at worst critical hour."""
+    if not np.any(green_mask) or not np.any(managed_mask):
+        return 0.0
+    kw = st["k_worst"]
+    tc = int(st["t_crit"][kw])
+    p_full = st["p_pv_tgt_c"][kw]
+    p_no_g = np.where(green_mask, st["p_pv_base_c"][kw], p_full)
+    vm_no_g, _, _, _ = batched_exact_ac_pf(
+        fb.model, st["v0"], (p_no_g - fb.p_load_mw[tc])[None, :], (-fb.q_load_mvar[tc])[None, :]
+    )
+    du_ac = st["vm_prosp_c"][kw] - vm_no_g[0]
+    dp_g = np.where(green_mask, st["dp_pend_worst"], 0.0)
+    du_lin = (fb.model.R @ dp_g) / st["v0"]
+    return float(np.max(np.abs(du_lin[managed_mask] - du_ac[managed_mask])))
 
 
 def _max_interzone_coupling(
@@ -175,7 +254,7 @@ def _max_interzone_coupling(
     return float(coup[m_idx[wpos]]), int(m_idx[wpos])
 
 
-def compute_rsc_zoning_v7(
+def compute_rsc_zoning(
     fb: FeederBenchmark,
     base_pv_mw: Optional[np.ndarray] = None,
     target_pv_mw: Optional[np.ndarray] = None,
@@ -186,7 +265,7 @@ def compute_rsc_zoning_v7(
     q_max_ratio: float = 0.44,
     v0_pu: Optional[float] = None,
     enable_peeling: bool = True,
-) -> ZoningPartitionV7:
+) -> ZoningPartition:
     """
     Ex-Ante Resistance-Sensitivity Cutset (RSC) Zoning (Binary Stiff-Exempt G vs. Managed M).
     """
@@ -235,13 +314,14 @@ def compute_rsc_zoning_v7(
 
     cutset_roots, subtrees = _extract_cutset_subtrees(model, green_mask, managed_mask)
     t_end = time.perf_counter()
+    ac_lin_err = compute_ac_coupling_linearization_error(fb, st, green_mask, managed_mask)
 
     label = (
-        f"RSC(dUm={du_margin_pu*1e3:.0f}mV,dUc={du_coup_max_pu*1e3:.0f}mV)"
+        f"RSC(dUm={du_margin_pu*1e3:.0f}mpu,dUc={du_coup_max_pu*1e3:.0f}mpu)"
         if enable_peeling
-        else f"RSC-NoPeel(dUm={du_margin_pu*1e3:.0f}mV)"
+        else f"RSC-NoPeel(dUm={du_margin_pu*1e3:.0f}mpu)"
     )
-    return ZoningPartitionV7(
+    return ZoningPartition(
         method_name=label,
         green_mask=green_mask,
         managed_mask=managed_mask,
@@ -258,6 +338,8 @@ def compute_rsc_zoning_v7(
         subtree_members=subtrees,
         zoning_only_ms=(t_end - t_z0) * 1e3,
         ac_pf_plus_zoning_ms=(t_end - st["t0"]) * 1e3,
+        ac_lin_err_pu=ac_lin_err,
+        n_crit_hours=int(len(st["t_crit"])),
     )
 
 
@@ -330,7 +412,7 @@ def compute_uprosp_threshold_zoning(
     dc_ac_ratio: float = 1.20,
     du_margin_pu: float = 0.010,
     v0_pu: Optional[float] = None,
-) -> ZoningPartitionV7:
+) -> ZoningPartition:
     """Queue-Aware Comparator 1: Plain bus-level U_prosp threshold (no contiguity, no peeling)."""
     st = _prospective_state(fb, base_pv_mw, target_pv_mw, dc_ac_ratio, v0_pu=v0_pu)
     t_z0 = time.perf_counter()
@@ -339,7 +421,7 @@ def compute_uprosp_threshold_zoning(
     max_coup, _ = _max_interzone_coupling(fb.model, st["v0"], st["dp_pend"], green_mask, managed_mask)
     cutset_roots, subtrees = _extract_cutset_subtrees(fb.model, green_mask, managed_mask)
     t_end = time.perf_counter()
-    return ZoningPartitionV7(
+    return ZoningPartition(
         method_name="Uprosp-Threshold",
         green_mask=green_mask,
         managed_mask=managed_mask,
@@ -367,7 +449,7 @@ def compute_kmeans_uprosp_zoning(
     dc_ac_ratio: float = 1.20,
     du_margin_pu: float = 0.010,
     v0_pu: Optional[float] = None,
-) -> ZoningPartitionV7:
+) -> ZoningPartition:
     """Queue-Aware Comparator 2: Deterministic k-Means on [R_jj, U_prosp] with contiguity repair."""
     st = _prospective_state(fb, base_pv_mw, target_pv_mw, dc_ac_ratio, v0_pu=v0_pu)
     t_z0 = time.perf_counter()
@@ -400,7 +482,7 @@ def compute_kmeans_uprosp_zoning(
     max_coup, _ = _max_interzone_coupling(model, st["v0"], st["dp_pend"], green_mask, managed_mask)
     cutset_roots, subtrees = _extract_cutset_subtrees(model, green_mask, managed_mask)
     t_end = time.perf_counter()
-    return ZoningPartitionV7(
+    return ZoningPartition(
         method_name=f"kMeans-Uprosp(k={k})",
         green_mask=green_mask,
         managed_mask=managed_mask,
@@ -427,7 +509,7 @@ def compute_modularity_uprosp_zoning(
     dc_ac_ratio: float = 1.20,
     du_margin_pu: float = 0.010,
     v0_pu: Optional[float] = None,
-) -> ZoningPartitionV7:
+) -> ZoningPartition:
     """
     Queue-Aware Comparator 3: Electrical-Distance Community Detection / Modularity Partitioning
     (Chai et al., IEEE TPWRS 2018; Cotilla-Sanchez et al., IEEE TPWRS 2013) graded by U_prosp.
@@ -461,7 +543,7 @@ def compute_modularity_uprosp_zoning(
     max_coup, _ = _max_interzone_coupling(model, st["v0"], st["dp_pend"], green_mask, managed_mask)
     cutset_roots, subtrees = _extract_cutset_subtrees(model, green_mask, managed_mask)
     t_end = time.perf_counter()
-    return ZoningPartitionV7(
+    return ZoningPartition(
         method_name="Modularity-Uprosp",
         green_mask=green_mask,
         managed_mask=managed_mask,
@@ -489,7 +571,7 @@ def compute_spectral_uprosp_zoning(
     dc_ac_ratio: float = 1.20,
     du_margin_pu: float = 0.010,
     v0_pu: Optional[float] = None,
-) -> ZoningPartitionV7:
+) -> ZoningPartition:
     """
     Queue-Aware Comparator 4: Normalized-Laplacian Spectral Sensitivity Clustering
     (Sanchez-Garcia et al., IEEE TPWRS 2014) graded by U_prosp.
@@ -539,7 +621,7 @@ def compute_spectral_uprosp_zoning(
     max_coup, _ = _max_interzone_coupling(model, st["v0"], st["dp_pend"], green_mask, managed_mask)
     cutset_roots, subtrees = _extract_cutset_subtrees(model, green_mask, managed_mask)
     t_end = time.perf_counter()
-    return ZoningPartitionV7(
+    return ZoningPartition(
         method_name=f"Spectral-Uprosp(k={k})",
         green_mask=green_mask,
         managed_mask=managed_mask,
@@ -565,8 +647,8 @@ def compute_ubase_threshold_zoning(
     target_pv_mw: Optional[np.ndarray] = None,
     dc_ac_ratio: float = 1.20,
     v0_pu: Optional[float] = None,
-) -> ZoningPartitionV7:
-    """Queue-Blind Reference: static threshold on baseline voltage U_base < U_max - 25 mV."""
+) -> ZoningPartition:
+    """Queue-Blind Reference: static threshold on baseline voltage U_base < U_max - 25 mp.u."""
     st = _prospective_state(fb, base_pv_mw, target_pv_mw, dc_ac_ratio, v0_pu=v0_pu)
     t_z0 = time.perf_counter()
     th = fb.v_max_pu - 0.025
@@ -575,7 +657,7 @@ def compute_ubase_threshold_zoning(
     max_coup, _ = _max_interzone_coupling(fb.model, st["v0"], st["dp_pend"], green_mask, managed_mask)
     cutset_roots, subtrees = _extract_cutset_subtrees(fb.model, green_mask, managed_mask)
     t_end = time.perf_counter()
-    return ZoningPartitionV7(
+    return ZoningPartition(
         method_name="Ubase-Thresh(Blind)",
         green_mask=green_mask,
         managed_mask=managed_mask,
@@ -671,7 +753,7 @@ def build_oberrhein_reconfig_suite(v0_pu: float = 1.02) -> Dict[str, Tuple[Feede
     (mapped identically by original pandapower bus ID!).
     Returns dict: config_name -> (FeederBenchmark, {orig_bus_id: idx_in_model}).
     """
-    fb_base = build_feeder_oberrhein108(v0_pu=v0_pu)
+    fb_base = build_calibrated_feeder("Oberrhein-108", v0_pu=v0_pu)
     net_raw = pn.mv_oberrhein()
     closed_lines = set(net_raw.line[net_raw.line.in_service].index)
     open_tie_lines = []
@@ -847,21 +929,21 @@ def build_oberrhein_reconfig_suite(v0_pu: float = 1.02) -> Dict[str, Tuple[Feede
             branch_length_km=branch_length_km,
             ref_zone_map={},
         )
+        fb_rec = calibrate_feeder_from_era5(fb_rec, site_key="oberrhein_de", train_years=(2019, 2020))
         suite[f"Reconfig-{cfg_idx}"] = (fb_rec, orig_to_idx)
 
     return suite
 
 
 if __name__ == "__main__":
-    from feeders import build_feeder_ieee33, build_feeder_ieee69
-    for bld in [build_feeder_ieee33, build_feeder_ieee69, build_feeder_oberrhein108]:
-        fb = bld()
+    for fname in ("IEEE-33", "IEEE-69", "Oberrhein-108"):
+        fb = build_calibrated_feeder(fname)
         cand = fb.target_pv_mw > fb.base_pv_mw + 1e-6
         print(f"\n=== {fb.name} (N={fb.model.n_non_slack}, cand={int(cand.sum())}) ===")
         for zp in [
-            compute_rsc_zoning_v7(fb, du_coup_max_pu=0.004, enable_peeling=True),
-            compute_rsc_zoning_v7(fb, du_coup_max_pu=0.008, enable_peeling=True),
-            compute_rsc_zoning_v7(fb, enable_peeling=False),
+            compute_rsc_zoning(fb, du_coup_max_pu=0.004, enable_peeling=True),
+            compute_rsc_zoning(fb, du_coup_max_pu=0.008, enable_peeling=True),
+            compute_rsc_zoning(fb, enable_peeling=False),
             compute_uprosp_threshold_zoning(fb),
             compute_kmeans_uprosp_zoning(fb, k=3),
             compute_modularity_uprosp_zoning(fb),
@@ -870,20 +952,20 @@ if __name__ == "__main__":
         ]:
             ng = int((zp.green_mask & cand).sum())
             print(
-                f"  {zp.method_name:24s} | G_bus={zp.green_mask.sum():2d} | G_sites={ng:2d}/{int(cand.sum()):2d} "
-                f"| coup={zp.max_interzone_coupling_pu*1e3:5.2f}mV | peel={zp.n_peeled_for_coupling:2d} "
-                f"| contig={str(zp.is_green_contiguous):5s} | th_br={zp.n_thermal_branches} | |K|={len(zp.cutset_roots)} "
-                f"| t={zp.zoning_only_ms:.2f}/{zp.ac_pf_plus_zoning_ms:.2f}ms"
+                f"  {zp.method_name:22s} | G_bus={zp.green_mask.sum():2d} | G_sites={ng:2d}/{int(cand.sum()):2d} "
+                f"| coup={zp.max_interzone_coupling_pu*1e3:5.2f} mp.u. | linErr={zp.ac_lin_err_pu*1e3:4.2f} mp.u. "
+                f"| peel={zp.n_peeled_for_coupling:2d} | contig={str(zp.is_green_contiguous):5s} "
+                f"| th={zp.n_thermal_branches} | |K|={len(zp.cutset_roots)} | t={zp.zoning_only_ms:.2f}/{zp.ac_pf_plus_zoning_ms:.2f}ms"
             )
 
     rec_suite = build_oberrhein_reconfig_suite()
     print(f"\n=== Oberrhein Reconfiguration Suite: {list(rec_suite.keys())} ===")
     base_fb, base_map = rec_suite["Base"]
-    z_base = compute_rsc_zoning_v7(base_fb, du_coup_max_pu=0.004)
+    z_base = compute_rsc_zoning(base_fb, du_coup_max_pu=0.004)
     base_g_orig = {o for o, j in base_map.items() if z_base.green_mask[j]}
     for k, (fbr, mpr) in rec_suite.items():
-        zr = compute_rsc_zoning_v7(fbr, du_coup_max_pu=0.004)
+        zr = compute_rsc_zoning(fbr, du_coup_max_pu=0.004)
         g_orig = {o for o, j in mpr.items() if zr.green_mask[j]}
         jacc = len(base_g_orig & g_orig) / max(len(base_g_orig | g_orig), 1)
         changed = len(base_g_orig ^ g_orig)
-        print(f"  {k:12s} ({fbr.name}): G_bus={zr.green_mask.sum()}, coup={zr.max_interzone_coupling_pu*1e3:.2f}mV, Jaccard={jacc:.3f}, changed_buses={changed}")
+        print(f"  {k:12s} ({fbr.name}): G_bus={zr.green_mask.sum()}, coup={zr.max_interzone_coupling_pu*1e3:.2f} mp.u., linErr={zr.ac_lin_err_pu*1e3:.2f} mp.u., Jaccard={jacc:.3f}, changed={changed}")

@@ -1,0 +1,26 @@
+\begin{table}[!htbp]
+\centering
+\caption{Targeted reconductoring cost-vs-hosting trajectory ($k\in\{0,\dots,12\}$ bottleneck segments, Wholesale) and legacy brownfield inverter retrofit sensitivity (Whole-Site PCC vs.\ New-PV-Only control).}
+\label{tab:s7_recond_newonly}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+\multicolumn{8}{l}{\textit{Panel A: Targeted Segment Reconductoring Curve (Wholesale-Only, $U_0=1.02$~p.u.)}} \\
+Feeder & $k=0$ (Base) & $k=1$ & $k=2$ & $k=3$ & $k=4$ & $k=6$ & $k=12$ \\
+\midrule
+IEEE-33 & 4.45~M (2.87~MW) & 3.53~M (2.96~MW) & 3.19~M (2.99~MW) & 2.70~M (3.02~MW) & 2.31~M (3.05~MW) & 0.61~M (3.17~MW) & -3.85~M (3.58~MW) \\
+IEEE-69 & 3.89~M (2.77~MW) & 3.77~M (2.78~MW) & 3.53~M (2.81~MW) & 3.32~M (2.83~MW) & 3.18~M (2.84~MW) & 2.85~M (2.86~MW) & 1.27~M (3.22~MW) \\
+Oberrhein-108 & 27.15~M (18.96~MW) & 27.06~M (19.10~MW) & 26.99~M (19.18~MW) & 26.90~M (19.28~MW) & 26.75~M (19.35~MW) & 25.78~M (19.71~MW) & 23.47~M (19.97~MW) \\
+\midrule
+\multicolumn{8}{l}{\textit{Panel B: Whole-Site PCC Expansion Rule vs.\ New-PV-Only Control (Legacy Brownfield Frozen at Unity PF)}} \\
+Feeder (Tariff) & PCC PV (MW) & NewOnly PV (MW) & PCC BESS (MWh) & NewOnly BESS & PCC Comb.\ (M) & NewOnly Comb.\ (M) & NewOnly NetGain vs.\ All \\
+\midrule
+IEEE-33 (W) & 4.35 & 4.35 & 0.09 & 0.10 & 6.40 & 6.12 & +0.076 \\
+IEEE-33 (R) & 4.35 & 4.35 & 3.23 & 3.23 & 12.99 & 12.74 & -0.002 \\
+IEEE-69 (W) & 3.65 & 3.65 & 0.00 & 0.00 & 5.16 & 4.99 & +0.100 \\
+IEEE-69 (R) & 3.65 & 3.65 & 2.93 & 2.93 & 9.86 & 9.69 & +0.095 \\
+Oberrhein-108 (R) & 19.97 & 19.97 & 2.57 & 2.57 & 79.76 & 79.74 & +0.207 \\
+Oberrhein-108 (W) & 19.97 & 19.97 & 0.00 & 0.00 & 27.81 & 27.79 & +0.254 \\
+\bottomrule
+\end{tabular}}
+\end{table}

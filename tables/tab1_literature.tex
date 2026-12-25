@@ -1,11 +1,11 @@
 \begin{table*}[!t]
 \centering
-\caption{Objective comparative taxonomy of related distribution-grid hosting capacity, network partitioning, operating envelope, and storage-policy literature.}
+\caption{Comparative taxonomy of distribution-grid hosting capacity, network partitioning, dynamic operating envelope, two-timescale hybrid control, and storage-policy literature.}
 \label{tab:lit_taxonomy}
 \scriptsize
-\setlength{\tabcolsep}{3.5pt}
-\renewcommand{\arraystretch}{1.15}
-\begin{tabular}{p{2.3cm} p{2.3cm} p{2.5cm} p{1.6cm} p{2.3cm} p{2.1cm} p{2.2cm}}
+\setlength{\tabcolsep}{3.3pt}
+\renewcommand{\arraystretch}{1.14}
+\begin{tabular}{p{2.4cm} p{2.3cm} p{2.4cm} p{1.5cm} p{2.3cm} p{2.1cm} p{2.2cm}}
 \toprule
 Research Stream & Primary Objective & Partition / Eligibility Basis & Queue-Aware? & Contiguity \& Coupling Guard & Economic Valuation & Operational Validation \\
 \midrule
@@ -13,17 +13,17 @@ Static Hosting Capacity \cite{ding2017hosting,mulenga2020review,oliveira2025epsr
 \addlinespace[2pt]
 Network Partitioning for VVC \cite{cotillasanchez2013tpwrs,sanchezgarcia2014tpwrs,chai2018tpwrs,li2020tsg} & Decompose ADMM / distributed VVC & Electrical distance, modularity, spectral & Baseline grid (no queue) & Community cohesion (no exemption bound) & Loss / voltage deviation & Single-day or snapshot AC-PF \\
 \addlinespace[2pt]
-Dynamic Operating Envelopes \cite{petrou2021tsg,liu2022opf_doe,yi2022epsr,liu2023rdoe_tpwrs,moring2024epsr,lankeshwara2025rser,seculex2027epsr} & Fair real-time export/import limits & Uniform all-site telemetry assumed & Real-time / day-ahead & Not applicable (all sites active) & Curtailment / export fairness & Real-time / stochastic AC-PF \\
+Two-Timescale Hybrid VVC \& DOEs \cite{petrou2021tsg,haider2022hybrid,savasci2022tia,liu2022opf_doe,yi2022epsr,liu2023rdoe_tpwrs,moring2024epsr,lankeshwara2025rser,seculex2027epsr} & Real-time export limits \& droop coordination & Uniform all-site telemetry assumed & Real-time / day-ahead & Not applicable (all sites active) & Curtailment / export fairness & Real-time / stochastic AC-PF \\
 \addlinespace[2pt]
-Connection Contracts \& Tariffs \cite{anaya2015appliedenergy,anaya2017energypolicy,hennig2023utilities,morelldameto2024enpol,daviarderius2025apenergy} & Firm vs.\ flexible access; congestion pricing & Zone/nodal tariff or contract option & Aggregate load/DER & Regulatory / tariff boundaries & Social welfare / DSO-customer split & Equilibrium or annual stylised \\
+Flexible Connections \& Tariffs \cite{anaya2015appliedenergy,anaya2017energypolicy,hennig2023utilities,morelldameto2024enpol,desanti2025apenergy,daviarderius2025apenergy} & Firm vs.\ flexible access; queue \& tariff design & Zone/nodal tariff or contract option & Sequential or aggregate queue & Regulatory / contract boundaries & Social welfare / DSO--customer split & Equilibrium or annual stylised \\
 \addlinespace[2pt]
 Storage Mandates \cite{liu2023jrse_mandatory,zhao2024energies,ndrc136_2025} & Policy evaluation of PV+BESS ratios & Uniform regional or provincial mandate & Aggregate provincial & Not applicable (non-spatial) & Investor IRR / subsidy cost & System dynamics / annual \\
 \addlinespace[2pt]
-\textbf{This Study (Ex-Ante RSC Eligibility)} & \textbf{Three-tier eligibility (Exempt / Local / Managed)} & \textbf{Prospective AC-PF + resistance cutset} & \textbf{Yes (brownfield + queue)} & \textbf{Root-connected $\mathcal{G}$, peeling, Prop.\ 1 bound} & \textbf{Dual Wholesale \& Retail; Investor Eq.} & \textbf{AR(1) $t(4)$ + 5-yr ERA5 paired} \\
+\textbf{This Study (Ex-Ante RSC Eligibility)} & \textbf{Three-tier eligibility (Exempt / Local / Managed)} & \textbf{Multi-hour AC-PF + resistance cutset} & \textbf{Yes (brownfield + queue)} & \textbf{Root-connected $\mathcal{G}$, peeling, Prop.\ 1 bound} & \textbf{Dual Wholesale \& Retail; VGNE + EUR} & \textbf{Unclamped AR(1) $t(4)$ + OOS ERA5} \\
 \bottomrule
 \end{tabular}
 \begin{minipage}{\textwidth}
 \vspace{2pt}\footnotesize
-\textit{Scope note:} Unlike distributed VVC partitioning (which keeps every cluster active and telemetered), ex-ante RSC eligibility determines which stiff upstream sites can be exempted from mandatory storage and telemetry altogether while certifying a primal-projection upper bound on regret. Scope is limited to balanced radial MV feeders under fixed normal topology (switching sensitivity is quantified separately in Section~\ref{sec:reconfig}).
+\textit{Scope note:} Unlike distributed VVC partitioning (which keeps every cluster active and telemetered) or uniform DOE frameworks, ex-ante RSC eligibility determines which stiff upstream applicants can be exempted from telemetry and storage requirements altogether while certifying a primal-projection regret upper bound. Scope is limited to balanced radial MV feeders under fixed normal topology (reconfiguration sensitivity and unbalanced three-phase extensions are analyzed in Sections~\ref{sec:reconfig} and \ref{sec:limitations}).
 \end{minipage}
 \end{table*}

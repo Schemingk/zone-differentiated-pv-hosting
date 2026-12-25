@@ -1,0 +1,43 @@
+\begin{table}[!htbp]
+\centering
+\caption{Native European (EUR) techno-economic sensitivity on Oberrhein-108 (German $20$~kV feeder, Karlsruhe ERA5 weather, EUR PV/BESS/telemetry capex and German wholesale/commercial retail tariffs).}
+\label{tab:s8_oberrhein_eur}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccccc}
+\toprule
+EUR Tariff Regime & BESS (EUR/Wh) & Strategy & PV$_{\mathrm{new}}$ (MW) & BESS (MWh) & Ctrl Sites & Inv.\ $\Delta$NPV (M~EUR) & DSO $\Delta$NPV (M~EUR) & Comb.\ $\Delta$NPV (M~EUR) \\
+\midrule
+DE Wholesale & 0.30 & Rigid & 18.94 & 0.00 & 0 & 1.64 & +0.55 & 2.19 \\
+ &  & Local-VV+VW & 19.97 & 0.00 & 0 & 1.70 & +0.53 & 2.23 \\
+ &  & RSC-T0+T1 & 19.97 & 0.00 & 0 & 1.70 & +0.53 & 2.23 \\
+ &  & Mand-Uniform & 19.97 & 7.99 & 24 & 0.55 & +0.57 & 1.12 \\
+ &  & Mand-Zonal & 19.97 & 6.18 & 19 & 0.81 & +0.60 & 1.41 \\
+ &  & Opt-Zonal & 19.97 & 0.00 & 19 & 1.70 & +0.51 & 2.21 \\
+ &  & Opt-All & 19.97 & 0.00 & 24 & 1.70 & +0.47 & 2.17 \\
+\midrule
+DE Wholesale & 0.18 & Rigid & 18.94 & 0.00 & 0 & 1.64 & +0.55 & 2.19 \\
+ &  & Local-VV+VW & 19.97 & 0.00 & 0 & 1.70 & +0.53 & 2.23 \\
+ &  & RSC-T0+T1 & 19.97 & 0.00 & 0 & 1.70 & +0.53 & 2.23 \\
+ &  & Mand-Uniform & 19.97 & 7.99 & 24 & 2.15 & +0.57 & 2.72 \\
+ &  & Mand-Zonal & 19.97 & 6.18 & 19 & 2.05 & +0.60 & 2.65 \\
+ &  & Opt-Zonal & 19.97 & 23.49 & 19 & 2.37 & +0.76 & 3.13 \\
+ &  & Opt-All & 19.97 & 30.61 & 24 & 2.57 & +0.73 & 3.30 \\
+\midrule
+DE Comm.\ Retail & 0.30 & Rigid & 15.87 & 0.00 & 0 & 33.61 & +0.56 & 34.17 \\
+ &  & Local-VV+VW & 19.97 & 0.00 & 0 & 32.79 & +0.53 & 33.32 \\
+ &  & RSC-T0+T1 & 19.97 & 0.00 & 0 & 32.79 & +0.53 & 33.32 \\
+ &  & Mand-Uniform & 15.92 & 6.37 & 24 & 35.27 & +0.59 & 35.86 \\
+ &  & Mand-Zonal & 15.92 & 4.98 & 19 & 34.98 & +0.62 & 35.60 \\
+ &  & Opt-Zonal & 15.92 & 16.71 & 19 & 36.43 & +0.75 & 37.18 \\
+ &  & Opt-All & 15.92 & 21.22 & 24 & 37.10 & +0.73 & 37.83 \\
+\midrule
+DE Comm.\ Retail & 0.18 & Rigid & 15.87 & 0.00 & 0 & 33.61 & +0.56 & 34.17 \\
+ &  & Local-VV+VW & 19.97 & 0.00 & 0 & 32.79 & +0.53 & 33.32 \\
+ &  & RSC-T0+T1 & 19.97 & 0.00 & 0 & 32.79 & +0.53 & 33.32 \\
+ &  & Mand-Uniform & 15.92 & 6.37 & 24 & 36.55 & +0.59 & 37.14 \\
+ &  & Mand-Zonal & 15.92 & 4.98 & 19 & 35.98 & +0.62 & 36.60 \\
+ &  & Opt-Zonal & 15.92 & 23.79 & 19 & 40.07 & +0.79 & 40.86 \\
+ &  & Opt-All & 15.92 & 29.89 & 24 & 41.81 & +0.76 & 42.57 \\
+\bottomrule
+\end{tabular}}
+\end{table}

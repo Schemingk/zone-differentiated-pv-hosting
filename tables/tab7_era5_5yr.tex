@@ -1,59 +1,71 @@
 \begin{table*}[!t]
 \centering
-\caption{Paired 5-year real historical ERA5 (2019--2023, 43,824~h/site) chronological validation across all three feeders and both tariff regimes.}
+\caption{Historical ECMWF ERA5 chronological validation with strictly causal PV-coupled Forecast-MPC BESS and coordinated VVO+Hybrid DOE: 3-year strictly out-of-sample holdout (2021--2023) and full 5-year paired averages (2019--2023) at $1.30$~CNY/Wh.}
 \label{tab:era5}
 \scriptsize
-\setlength{\tabcolsep}{3.2pt}
-\renewcommand{\arraystretch}{1.08}
+\setlength{\tabcolsep}{2.7pt}
+\renewcommand{\arraystretch}{1.06}
 \begin{tabular}{llccccccc}
 \toprule
-Feeder (Tariff) & Strategy & Plan (M) & ERA5 Mean$\pm$SD (M) & Open Viol.\ (h/yr) & CL Viol.\ (h/yr) & Mean $Q$ (Mvarh) & Curt.\ (\%) & Opt-Zonal $-$ Strat.\ [95\% CI] \\
+Feeder (Tariff) & Strategy & Plan (M) & OOS 21--23 (M) & 5-Yr Mean$\pm$SD (M) & CL Viol.\ (h/yr) & Curt.\ (\%) & EFC/yr & 5-Yr OptZ$-$Strat.\ [95\% CI] \\
 \midrule
-IEEE-33 (W) & Local-VV & 4.17 & 4.42$\pm$0.52 & 370 & 0.0 & 333 & 0.02 & -0.02 [-0.18, +0.15] \\
- & Local-VV+VW & 4.51 & 4.86$\pm$0.58 & 530 & 0.0 & 440 & 0.07 & -0.46 [-0.55, -0.37] \\
- & OLTC-2step & 4.78 & 5.02$\pm$0.59 & 108 & 107.6 & 0 & 0.00 & -0.62 [-0.70, -0.53] \\
- & Mand-Zonal & 4.38 & 3.54$\pm$0.66 & 891 & 0.0 & 555 & 0.19 & +0.86 [+0.85, +0.87] \\
- & \textbf{Opt-Zonal} & 4.84 & 4.40$\pm$0.65 & 978 & 0.0 & 593 & 0.20 & -- (Ref.) \\
- & Opt-All & 4.74 & 4.28$\pm$0.65 & 980 & 0.0 & 603 & 0.20 & +0.12 [+0.12, +0.12] \\
+IEEE-33 (W) & Local-VV+VW & 5.52 & 5.94 & 5.56$\pm$0.68 & 0.0 & 0.27 & 0 & +0.50 [+0.49, +0.50] \\
+ & \textbf{RSC-T0+T1} & 5.52 & 5.94 & 5.56$\pm$0.68 & 0.0 & 0.27 & 0 & -- \\
+ & OLTC+Local-VV & 5.60 & 6.07 & 5.68$\pm$0.69 & 410.0 & 0.01 & 0 & -- \\
+ & Mand-Zonal & 5.81 & 5.59 & 5.21$\pm$0.68 & 0.0 & 0.05 & 278 & +0.85 [+0.83, +0.86] \\
+ & \textbf{Opt-Zonal} & 6.40 & 6.43 & 6.06$\pm$0.67 & 0.0 & 0.05 & 278 & -- (Ref.) \\
+ & \textbf{RSC-T1Floor+DOE} & 6.40 & 6.43 & 6.06$\pm$0.67 & 0.0 & 0.05 & 278 & -- \\
+ & \textbf{OLTC+RSC-Zonal} & 6.51 & 6.92 & 6.53$\pm$0.70 & 7.2 & 0.00 & 278 & vs OLTC+LVV: +0.85 \\
+ & Opt-All & 6.31 & 6.34 & 5.96$\pm$0.67 & 0.0 & 0.05 & 278 & +0.09 [+0.09, +0.09] \\
 \midrule
-IEEE-69 (W) & Local-VV & 3.63 & 3.99$\pm$0.51 & 168 & 0.0 & 837 & 0.04 & -0.15 [-0.25, -0.05] \\
- & Local-VV+VW & 3.74 & 4.20$\pm$0.55 & 271 & 0.0 & 1052 & 0.15 & -0.36 [-0.41, -0.31] \\
- & OLTC-2step & 4.23 & 4.49$\pm$0.57 & 14 & 13.8 & 0 & 0.00 & -0.65 [-0.68, -0.62] \\
- & Mand-Zonal & 3.24 & 3.01$\pm$0.60 & 303 & 0.0 & 320 & 0.11 & +0.83 [+0.82, +0.84] \\
- & \textbf{Opt-Zonal} & 3.64 & 3.84$\pm$0.59 & 346 & 0.0 & 364 & 0.12 & -- (Ref.) \\
- & Opt-All & 3.53 & 3.73$\pm$0.59 & 346 & 0.0 & 373 & 0.11 & +0.11 [+0.11, +0.11] \\
+IEEE-69 (W) & Local-VV+VW & 4.72 & 5.16 & 4.83$\pm$0.59 & 23.4 & 0.06 & 0 & +0.35 [+0.33, +0.38] \\
+ & \textbf{RSC-T0+T1} & 4.72 & 5.16 & 4.83$\pm$0.59 & 23.4 & 0.06 & 0 & -- \\
+ & OLTC+Local-VV & 4.71 & 5.23 & 4.90$\pm$0.60 & 924.2 & 0.01 & 0 & -- \\
+ & Mand-Zonal & 4.60 & 4.69 & 4.35$\pm$0.61 & 0.0 & 0.02 & 278 & +0.84 [+0.83, +0.84] \\
+ & \textbf{Opt-Zonal} & 5.16 & 5.52 & 5.18$\pm$0.60 & 22.2 & 0.02 & 278 & -- (Ref.) \\
+ & \textbf{RSC-T1Floor+DOE} & 5.16 & 5.52 & 5.18$\pm$0.60 & 22.2 & 0.02 & 278 & -- \\
+ & \textbf{OLTC+RSC-Zonal} & 5.16 & 5.57 & 5.24$\pm$0.61 & 325.4 & 0.00 & 278 & vs OLTC+LVV: +0.33 \\
+ & Opt-All & 5.05 & 5.42 & 5.08$\pm$0.60 & 22.2 & 0.02 & 278 & +0.10 [+0.10, +0.10] \\
 \midrule
-Oberrhein-108 (W) & Local-VV & 30.06 & 26.67$\pm$3.07 & 114 & 0.0 & 1251 & 0.00 & -0.72 [-0.73, -0.70] \\
- & Local-VV+VW & 30.06 & 26.66$\pm$3.07 & 114 & 0.0 & 1250 & 0.01 & -0.71 [-0.72, -0.70] \\
- & OLTC-2step & 30.34 & 26.70$\pm$3.08 & 0 & 0.0 & 0 & 0.00 & -0.75 [-0.75, -0.74] \\
- & Mand-Zonal & 26.99 & 21.90$\pm$3.10 & 102 & 0.0 & 98 & 0.03 & +4.06 [+4.01, +4.10] \\
- & \textbf{Opt-Zonal} & 29.48 & 25.95$\pm$3.08 & 114 & 0.0 & 109 & 0.04 & -- (Ref.) \\
- & Opt-All & 29.09 & 25.38$\pm$3.08 & 114 & 0.0 & 117 & 0.03 & +0.57 [+0.57, +0.57] \\
+Oberrhein-108 (W) & Local-VV+VW & 28.30 & 28.94 & 28.32$\pm$3.11 & 0.0 & 0.00 & 0 & -0.54 [-0.55, -0.54] \\
+ & \textbf{RSC-T0+T1} & 28.30 & 28.94 & 28.31$\pm$3.11 & 0.0 & 0.00 & 0 & -- \\
+ & OLTC+Local-VV & 28.10 & 28.73 & 28.11$\pm$3.11 & 0.0 & 0.00 & 0 & -- \\
+ & Mand-Zonal & 24.16 & 23.51 & 22.89$\pm$3.12 & 0.0 & 0.00 & 276 & +4.89 [+4.85, +4.93] \\
+ & \textbf{Opt-Zonal} & 27.81 & 28.40 & 27.78$\pm$3.11 & 0.0 & 0.00 & 278 & -- (Ref.) \\
+ & \textbf{RSC-T1Floor+DOE} & 27.81 & 28.40 & 27.78$\pm$3.11 & 0.0 & 0.00 & 278 & -- \\
+ & \textbf{OLTC+RSC-Zonal} & 27.74 & 28.28 & 27.66$\pm$3.11 & 0.0 & 0.00 & 278 & vs OLTC+LVV: -0.45 \\
+ & Opt-All & 27.55 & 28.13 & 27.51$\pm$3.11 & 0.0 & 0.00 & 278 & +0.27 [+0.27, +0.27] \\
 \midrule
-IEEE-33 (R) & Local-VV & 8.23 & 8.39$\pm$0.50 & 370 & 0.0 & 333 & 0.02 & +0.43 [+0.24, +0.61] \\
- & Local-VV+VW & 8.65 & 8.90$\pm$0.55 & 530 & 0.0 & 440 & 0.07 & -0.09 [-0.22, +0.04] \\
- & OLTC-2step & 8.99 & 9.10$\pm$0.55 & 111 & 111.2 & 0 & 0.00 & -0.29 [-0.42, -0.16] \\
- & Mand-Zonal & 9.18 & 8.70$\pm$0.59 & 470 & 0.0 & 188 & 0.04 & +0.11 [+0.02, +0.19] \\
- & \textbf{Opt-Zonal} & 9.61 & 8.81$\pm$0.64 & 393 & 0.0 & 156 & 0.03 & -- (Ref.) \\
- & Opt-All & 9.55 & 8.70$\pm$0.66 & 394 & 0.0 & 159 & 0.03 & +0.11 [+0.09, +0.13] \\
+IEEE-33 (R) & Local-VV+VW & 11.25 & 10.79 & 10.42$\pm$0.63 & 0.0 & 0.27 & 0 & +1.42 [+1.29, +1.56] \\
+ & \textbf{RSC-T0+T1} & 11.25 & 10.79 & 10.42$\pm$0.63 & 0.0 & 0.27 & 0 & -- \\
+ & OLTC+Local-VV & 11.33 & 10.92 & 10.55$\pm$0.64 & 410.0 & 0.01 & 0 & -- \\
+ & Mand-Zonal & 12.62 & 11.99 & 11.60$\pm$0.67 & 0.0 & 0.02 & 278 & +0.25 [+0.16, +0.34] \\
+ & \textbf{Opt-Zonal} & 12.99 & 12.28 & 11.84$\pm$0.72 & 0.0 & 0.02 & 263 & -- (Ref.) \\
+ & \textbf{RSC-T1Floor+DOE} & 12.99 & 12.28 & 11.84$\pm$0.72 & 0.0 & 0.02 & 263 & -- \\
+ & \textbf{OLTC+RSC-Zonal} & 13.03 & 12.56 & 12.11$\pm$0.74 & 0.0 & 0.00 & 263 & vs OLTC+LVV: +1.56 \\
+ & Opt-All & 12.98 & 12.21 & 11.76$\pm$0.74 & 0.0 & 0.02 & 263 & +0.08 [+0.06, +0.11] \\
 \midrule
-IEEE-69 (R) & Local-VV & 6.13 & 6.55$\pm$0.49 & 168 & 0.0 & 837 & 0.04 & +0.29 [+0.17, +0.41] \\
- & Local-VV+VW & 6.26 & 6.85$\pm$0.53 & 271 & 0.0 & 1052 & 0.15 & -0.01 [-0.09, +0.08] \\
- & OLTC-2step & 6.82 & 7.18$\pm$0.54 & 14 & 14.2 & 0 & 0.00 & -0.35 [-0.42, -0.27] \\
- & Mand-Zonal & 6.51 & 6.72$\pm$0.53 & 111 & 0.0 & 77 & 0.02 & +0.12 [+0.04, +0.20] \\
- & \textbf{Opt-Zonal} & 7.02 & 6.84$\pm$0.58 & 115 & 0.0 & 80 & 0.02 & -- (Ref.) \\
- & Opt-All & 6.91 & 6.71$\pm$0.58 & 116 & 0.0 & 83 & 0.02 & +0.13 [+0.12, +0.13] \\
+IEEE-69 (R) & Local-VV+VW & 8.70 & 8.68 & 8.35$\pm$0.57 & 23.4 & 0.06 & 0 & +1.00 [+0.85, +1.14] \\
+ & \textbf{RSC-T0+T1} & 8.70 & 8.68 & 8.35$\pm$0.57 & 23.4 & 0.06 & 0 & -- \\
+ & OLTC+Local-VV & 8.69 & 8.76 & 8.42$\pm$0.58 & 924.2 & 0.01 & 0 & -- \\
+ & Mand-Zonal & 9.38 & 9.36 & 9.01$\pm$0.60 & 0.0 & 0.01 & 274 & +0.34 [+0.23, +0.45] \\
+ & \textbf{Opt-Zonal} & 9.86 & 9.75 & 9.35$\pm$0.67 & 0.0 & 0.01 & 261 & -- (Ref.) \\
+ & \textbf{RSC-T1Floor+DOE} & 9.86 & 9.75 & 9.35$\pm$0.67 & 0.0 & 0.01 & 261 & -- \\
+ & \textbf{OLTC+RSC-Zonal} & 9.83 & 9.76 & 9.35$\pm$0.68 & 47.8 & 0.00 & 261 & vs OLTC+LVV: +0.93 \\
+ & Opt-All & 9.76 & 9.67 & 9.27$\pm$0.67 & 0.0 & 0.01 & 261 & +0.08 [+0.08, +0.08] \\
 \midrule
-Oberrhein-108 (R) & Local-VV & 72.30 & 64.15$\pm$3.48 & 114 & 0.0 & 1251 & 0.00 & -2.76 [-2.99, -2.53] \\
- & Local-VV+VW & 72.30 & 64.15$\pm$3.48 & 114 & 0.0 & 1250 & 0.01 & -2.76 [-2.99, -2.52] \\
- & OLTC-2step & 72.62 & 64.19$\pm$3.49 & 0 & 0.0 & 0 & 0.00 & -2.79 [-3.02, -2.57] \\
- & Mand-Zonal & 71.58 & 63.10$\pm$3.24 & 15 & 0.0 & 16 & 0.00 & -1.71 [-2.24, -1.18] \\
- & \textbf{Opt-Zonal} & 73.00 & 61.39$\pm$3.66 & 101 & 0.0 & 97 & 0.03 & -- (Ref.) \\
- & Opt-All & 73.02 & 60.20$\pm$3.73 & 101 & 0.0 & 104 & 0.03 & +1.20 [+1.11, +1.29] \\
+Oberrhein-108 (R) & Local-VV+VW & 79.92 & 75.69 & 74.91$\pm$3.76 & 0.0 & 0.00 & 0 & -0.62 [-0.71, -0.54] \\
+ & \textbf{RSC-T0+T1} & 79.92 & 75.68 & 74.91$\pm$3.76 & 0.0 & 0.00 & 0 & -- \\
+ & OLTC+Local-VV & 79.72 & 75.47 & 74.70$\pm$3.76 & 0.0 & 0.00 & 0 & -- \\
+ & Mand-Zonal & 78.78 & 74.23 & 73.47$\pm$3.55 & 0.0 & 0.00 & 274 & +0.82 [+0.48, +1.16] \\
+ & \textbf{Opt-Zonal} & 79.76 & 75.09 & 74.29$\pm$3.82 & 0.0 & 0.00 & 275 & -- (Ref.) \\
+ & \textbf{RSC-T1Floor+DOE} & 79.76 & 75.09 & 74.29$\pm$3.82 & 0.0 & 0.00 & 275 & -- \\
+ & \textbf{OLTC+RSC-Zonal} & 79.68 & 74.96 & 74.17$\pm$3.83 & 0.0 & 0.00 & 275 & vs OLTC+LVV: -0.53 \\
+ & Opt-All & 79.54 & 74.78 & 73.98$\pm$3.83 & 0.0 & 0.00 & 275 & +0.31 [+0.30, +0.32] \\
 \bottomrule
 \end{tabular}
 \begin{minipage}{\textwidth}
 \vspace{2pt}\footnotesize
-\textit{Notes:} Driven by 5 complete historical years (2019--2023) of ECMWF ERA5 hourly solar irradiance and ambient temperature \cite{hersbach2020era5} at Nanjing, China (IEEE-33/69, EFLH 1,270--1,384~h/yr) and Karlsruhe/Oberrhein, Germany (Oberrhein-108, EFLH 1,171--1,266~h/yr). Open Viol.\ reports uncorrected unity-PF open-loop violation hours before real-time voltage control; CL Viol.\ and Mean $Q$/Curt.\ report residual violations and operational correction effort under causal continuous-SOC BESS dispatch and closed-loop control. Paired 95\% confidence intervals use the exact Student-$t$ distribution ($\mathrm{df}=4$) across the 5 paired weather years.
+\textit{Notes:} Planning days are calibrated solely on ERA5 training years 2019--2020 \cite{hersbach2020era5}; column ``OOS 21--23'' reports strictly out-of-sample holdout performance over 2021--2023 (26,280~h/site), alongside full 5-year (2019--2023, 43,824~h/site) paired Student-$t$ ($\mathrm{df}=4$) 95\% CIs. Tier-2 strategies execute strictly causal daytime Volt--Var Optimization ($q_{\mathcal{M}}^{\mathrm{vvo}}=\mathbf{R}_{\mathcal{M}\mathcal{M}}^{-1}\mathbf{R}_{\mathcal{M},:}q_{\mathrm{load}}$) plus coordinated DOE with mandatory local VV+VW backstop and PV-coupled causal Forecast-MPC BESS ($\sigma=12\%$ day-ahead error, zero future peeking). Low-capex ($0.80$~CNY/Wh) ERA5 validation and OOS paired CIs appear in Supplement Table~S9.
 \end{minipage}
 \end{table*}

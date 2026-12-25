@@ -1,20 +1,19 @@
 \documentclass[5p,twocolumn,times]{elsarticle}
 
-\usepackage{amsmath,amssymb,amsthm}
-\usepackage{booktabs}
+\usepackage{amsmath,amssymb,amsthm,amsfonts}
+\usepackage{booktabs,array,multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
 \usepackage{float}
 \floatstyle{ruled}
 \newfloat{algorithm}{t}{loa}
 \floatname{algorithm}{Algorithm}
-\usepackage{graphicx}
-\usepackage{hyperref}
-\usepackage{multirow}
-\usepackage{xcolor}
 
 \newtheorem{lemma}{Lemma}
 \newtheorem{proposition}{Proposition}
 
-\journal{Electric Power Systems Research}
+\journal{Sustainable Energy, Grids and Networks}
 
 \begin{document}
 
@@ -22,368 +21,364 @@
 
 \title{Ex-Ante Sensitivity-Cutset Zoning for Storage and Control Eligibility in Radial Distribution Feeders}
 
-\author{Fengrong Gu\corref{cor1}}
+\author[ntu]{Fengrong Gu\corref{cor1}}
 \ead{fengrong.gu@e.ntu.edu.sg}
 \cortext[cor1]{Corresponding author.}
-\affiliation{organization={School of Electrical and Electronic Engineering, Nanyang Technological University},
-            addressline={50 Nanyang Avenue},
-            city={Singapore},
-            postcode={639798},
-            country={Singapore}}
-
-\begin{abstract}
-Rapid proliferation of medium-voltage (MV) distributed photovoltaics (PV) forces distribution system operators (DSOs) to choose among unassisted firm connections, zero-telemetry local inverter droop, substation tap scheduling, and telemetered dynamic operating envelopes (DOEs) paired with co-located battery energy storage systems (BESS). Uniform feeder-wide storage mandates and universal telemetry requirements impose avoidable capital costs on electrically stiff upstream buses near the substation. This paper proposes an ex-ante Radial Sensitivity-Cutset (RSC) zoning method that partitions a balanced radial MV feeder into a root-connected Stiff-Exempt zone ($\mathcal{G}$) and a Managed zone ($\mathcal{M}$) prior to connection approval using one prospective nonlinear AC power-flow pass, a thermal-loading screen, and an iterative inter-zone voltage-coupling peeling step ($\Delta U_c^{\max}=4$~mV). Exploiting radial tree path structure, we prove a Cutset Uniformity Lemma and derive a constructive Primal-Projection Global Upper Bound on planning operational regret, which is certified with zero violations across all 1,415 reference, ablation, and Monte Carlo evaluations---contrasting against naive first-order dual linearization, which fails to bound global regret from either side. We evaluate RSC zoning within a three-tier eligibility hierarchy (Exempt / Autonomous Local IEEE~1547-2018 Volt--Var and Volt--Watt / Telemetered Managed DOE+BESS) across three feeders (IEEE-33, IEEE-69, and a 108-bus 20~kV subnetwork from pandapower's synthetic \texttt{mv\_oberrhein} benchmark) under co-primary Wholesale-Only (zero retail transfer) and Uniform Retail time-of-use (2.7:1) valuations, alongside self-interested investor best-response equilibria, an exact 174-state contiguous Oracle on IEEE-33, a 450-draw queue-aware Monte Carlo benchmark against six partitioning comparators, Oberrhein tie-switch reconfigurations, an exact Rockafellar--Uryasev $\mathrm{CVaR}_{95}$ stochastic audit, and paired 5-year historical ERA5 (2019--2023) chronological simulations. Under Wholesale-Only valuation at 1.30~CNY/Wh BESS capex, RSC zoning outperforms all-site telemetry on all three feeders (+0.10 to +0.39~M~CNY), while transparently exposing when zero-telemetry local Volt--Var/Volt--Watt or substation OLTC already dominates telemetered control (IEEE-69 and Oberrhein-108). Across all feeders and valuations, blunt 40\% storage mandates reduce both private investor and combined system net present value relative to uncoordinated interconnection, and pairing forecast-based DOE with an autonomous local Volt--Var/Volt--Watt backstop eliminates tail voltage violations even under heavy-tailed Student-$t(4)$ forecast errors.
-\end{abstract}
+\affiliation[ntu]{organization={School of Electrical and Electronic Engineering, Nanyang Technological University},
+  addressline={50 Nanyang Avenue},
+  postcode={639798},
+  country={Singapore}}
 
 \begin{highlights}
-\item Ex-ante radial cutset zoning exempts stiff buses from storage and telemetry.
-\item Primal-projection upper bound certified with 0/1,415 violations across feeders.
-\item Three-tier eligibility maps when local Volt-Var/Watt beats telemetered DOE.
-\item Self-interested investor equilibria expose DSO losses; mandates harm both.
-\item Hybrid DOE plus local droop eliminates tail voltage risk on 5-yr ERA5 data.
+\item Multi-hour sensitivity-cutset zoning screens exempt PV applicants in 3--12 ms.
+\item Primal-projection regret bound certifies closed-form feasibility and tightness.
+\item Coupling peeling acts as tail-risk insurance across 450 randomized queue draws.
+\item Calibrated 5-year ERA5 tests confirm optimal three-tier choice by feeder stiffness.
+\item Hybrid forecast DOE plus local droop eliminates tail risk under heavy-tailed errors.
 \end{highlights}
 
+\begin{abstract}
+Distribution system operators (DSOs) must balance firm photovoltaic (PV) access, zero-telemetry smart-inverter droop, and costly telemetry or battery energy storage system (BESS) mandates. This paper presents an ex-ante Radial Sensitivity-Cutset (RSC) zoning framework partitioning radial medium-voltage (MV) feeders into a root-connected Stiff-Exempt zone ($\mathcal{G}$) and managed subtrees ($\mathcal{M}$) in $3.3$--$11.8$~ms via multi-hour AC power flows and coupling peeling capped at $\Delta U_c^{\max}=4~\mathrm{mp.u.}$ ($0.004~\mathrm{p.u.}$, $50.6$~V at $12.66$~kV; $80.0$~V at $20$~kV). Using radial path monotonicity (Lemma~1), Proposition~1 constructs a primal-feasible projection bounding pre-telemetry quadratic-program regret without re-solving every candidate partition. Evaluated on IEEE-33, IEEE-69, and 108-bus German MV Oberrhein under Wholesale-Only, Uniform Retail time-of-use (TOU), and EUR valuations, RSC establishes clear tier boundaries: on resistive $12.66$~kV feeders, Tier-2 \texttt{Opt-Zonal} beats zero-telemetry \texttt{Local-VV+VW} ($+0.35$ to $+1.42$~M~CNY over 5-year ERA5 weather, $20/20$ years) and \texttt{Opt-All} ($+0.08$ to $+0.10$~M~CNY); on stiff $20$~kV cables at $1.30$~CNY/Wh, zero-telemetry \texttt{RSC-T0+T1} proves optimal until storage capex crosses the retail arbitrage threshold. Across 450 randomized queue draws, coupling peeling acts as tail-risk insurance, cutting worst-5\% $\mathrm{CVaR}_5$ NetGain losses by $5.0$--$5.1\times$ on resistive $12.66$~kV feeders versus threshold zoning. Under heavy-tailed $t(4)$ forecast shocks, unclamped dynamic operating envelopes plus local IEEE~1547-2018 droop eliminate overvoltage risk ($0.0\%$ violation probability, $\mathrm{CVaR}_{95}=0.00~\mathrm{mp.u.}$).
+\end{abstract}
+
 \begin{keyword}
-Distributed photovoltaics \sep Hosting capacity \sep Radial network zoning \sep Dynamic operating envelopes \sep Battery storage policy \sep Distribution system planning
+Distributed photovoltaics \sep Hosting capacity \sep Radial sensitivity-cutset zoning \sep Dynamic operating envelopes \sep Battery energy storage \sep Variational generalized Nash equilibrium
 \end{keyword}
 
 \end{frontmatter}
 
-% ==============================================================================
+% ============================================================================
 \section{Introduction}
 \label{sec:intro}
 
-Distributed photovoltaic (PV) deployment on medium-voltage (MV) and low-voltage distribution feeders has expanded at unprecedented speed. In China alone, newly installed distributed PV reached 153~GW in 2025, bringing cumulative distributed capacity to 530~GW \cite{ieapvps_china2025}. Similar high-penetration reverse power flows across Europe, Australia, and North America have made steady-state overvoltage and thermal congestion primary bottlenecks to further renewable integration \cite{ding2017hosting,mulenga2020review,oliveira2025epsr}. In response, jurisdictions initially adopted blunt, feeder-wide requirements---most prominently uniform provincial storage mandates requiring fixed co-located battery energy storage system (BESS) ratios (e.g., 10--20\% of PV power for 2~h) regardless of connection location \cite{liu2023jrse_mandatory,zhao2024energies}. Recognizing the resulting capital misallocation, recent regulatory reforms such as China's NDRC Price [2025] No.~136 explicitly moved away from mandatory storage tie-ins toward market-oriented and location-differentiated interconnection \cite{ndrc136_2025}, aligned with updated hosting-capacity assessment guidelines \cite{dlt2041_2025}.
+Rapid deployment of distributed photovoltaics (PV) on medium-voltage (MV) radial distribution networks is pushing legacy connection frameworks past their technical and economic limits \cite{ding2017hosting,mulenga2020review,benzerga2025access}. Across major markets, regulatory policies are pivoting away from uniform storage mandates toward market-based, grid-aware interconnection rules---exemplified by China's NDRC [2025] No.~136 market-tariff reform \cite{ndrc136_2025} and hosting-capacity standard DL/T 2041--2025 \cite{dlt2041_2025}, European flexible connection agreements \cite{desanti2025apenergy,daviarderius2025apenergy}, and Australian/UK dynamic operating envelopes (DOEs) \cite{liu2021pem,lankeshwara2025rser}. Yet DSOs still lack a fast, physically grounded screening rule that answers a foundational eligibility question before detailed planning optimization: \emph{which pending PV applicants near a stiff substation can be fast-tracked without supervisory telemetry or storage requirements, which require only autonomous local inverter droop, and which genuinely require coordinated Tier-2 DOE and storage eligibility?}
 
-From a distribution system operator's (DSO's) engineering perspective, active interconnection alternatives fall into a three-tier hierarchy of escalating telemetry and hardware commitment:
-\begin{itemize}
-  \item \textbf{Tier~0 (Unassisted Firm / Substation Asset):} Passive unity-power-factor connection without site-level communications, optionally paired with substation on-load tap changer (OLTC) diurnal scheduling \cite{wang2016robust}.
-  \item \textbf{Tier~1 (Zero-Telemetry Autonomous Local Control):} Mandatory smart-inverter Volt--Var (VV) and Volt--Watt (VW) droop curves complying with IEEE~Std~1547-2018 Category~B \cite{ieee1547_2018}, requiring no remote terminal unit (RTU) or utility SCADA link.
-  \item \textbf{Tier~2 (Telemetered Managed Access):} Two-way utility telemetry supporting dynamic operating envelopes (DOEs) \cite{petrou2021tsg,liu2021pem,liu2022opf_doe,lankeshwara2025rser} and optional co-located BESS peak shaving or arbitrage.
-\end{itemize}
-
-Despite extensive literature on each individual tool, an operational gap persists between network-partitioning studies and interconnection-eligibility policy. Table~\ref{tab:lit_taxonomy} summarizes the five closest research streams objectively without value-weighted scoring. Static hosting capacity methods quantify aggregate feeder limits or per-bus screening bounds \cite{ding2017hosting,mulenga2020review,oliveira2025epsr,benzerga2025access} but do not produce a contiguous spatial eligibility rule with certified regret bounds. Network partitioning algorithms based on electrical distance \cite{cotillasanchez2013tpwrs}, hierarchical spectral clustering \cite{sanchezgarcia2014tpwrs}, voltage-sensitivity modularity \cite{chai2018tpwrs}, or robust adaptive clustering \cite{li2020tsg} decompose distributed voltage/VAR control (VVC) across clusters, yet assume every cluster remains telemetered and active; they are neither conditioned on the pending interconnection queue nor equipped to certify that an upstream zone can be safely exempted from control and storage altogether. Dynamic operating envelope formulations \cite{petrou2021tsg,liu2022opf_doe,yi2022epsr,liu2023rdoe_tpwrs,liu2024superellipsoid_tpwrs,moring2024epsr,noori2024der,seculex2027epsr} and bilevel/probabilistic secure operating ranges \cite{riaz2022tpwrs,girigoudar2024bilevel,jang2024probabilistic} achieve strong real-time export performance, but typically assume universal per-site telemetry without evaluating when stiff upstream buses should be exempted or when zero-telemetry local droop suffices. Meanwhile, connection-contract and tariff design studies \cite{anaya2015appliedenergy,anaya2017energypolicy,anaya2022appliedenergy,hennig2023utilities,morelldameto2024enpol,daviarderius2025apenergy} and provincial storage-mandate evaluations \cite{liu2023jrse_mandatory,zhao2024energies} examine economic welfare and regulatory incentives at an aggregate or stylized level, rather than tying ex-ante topological eligibility to exact AC power-flow physics and investor best-response equilibria.
+As summarized in Table~\ref{tab:lit_taxonomy}, existing literature addresses parts of this challenge from five largely separate directions. First, static hosting capacity studies \cite{ding2017hosting,mulenga2020review,oliveira2025epsr,benzerga2025access} quantify feeder-level or bus-level PV ceilings under fixed operating assumptions, without partitioning feeders into contiguous administrative eligibility zones. Second, network-partitioning algorithms for distributed Volt--Var control (VVC)---using electrical-distance clustering \cite{cotillasanchez2013tpwrs}, hierarchical spectral partitioning \cite{sanchezgarcia2014tpwrs}, or modularity community detection \cite{chai2018tpwrs,li2020tsg}---decompose networks to accelerate distributed optimization while keeping \emph{every} cluster actively controlled and telemetered; applied to exemption zoning, they neither account for pending interconnection queues nor guarantee root-connected contiguity. Third, real-time DOE and two-timescale hybrid VVC frameworks \cite{petrou2021tsg,haider2022hybrid,savasci2022tia,liu2022opf_doe,yi2022epsr,liu2023rdoe_tpwrs,moring2024epsr,seculex2027epsr} coordinate slow centralized setpoints with fast local inverter droop to enforce network limits under forecast uncertainty, but generally assume ubiquitous feeder-wide remote terminal units (RTUs) and SCADA telemetry, overlooking the lifecycle cost of instrumenting electrically stiff upstream applicants. Fourth, flexible-connection and tariff-design studies \cite{anaya2015appliedenergy,anaya2017energypolicy,hennig2023utilities,morelldameto2024enpol,desanti2025apenergy} examine firm versus interruptible access and queue allocation, yet rarely embed exact radial impedance cutsets or multi-year chronological power-flow validation. Fifth, storage-mandate evaluations \cite{liu2023jrse_mandatory,zhao2024energies} analyze provincial PV-plus-BESS ratios at an aggregate level without resolving intra-feeder spatial heterogeneity.
 
 \input{../tables/tab1_literature.tex}
 
-To close this gap, this paper develops an ex-ante Radial Sensitivity-Cutset (RSC) zoning framework for storage and control eligibility in radial MV distribution feeders. Its four core contributions are:
+This study bridges these five streams by introducing an ex-ante Radial Sensitivity-Cutset (RSC) zoning methodology integrated into a three-tier interconnection hierarchy: \emph{Tier~0} (unassisted unity-power-factor exemption on $\mathcal{G}$), \emph{Tier~1} (zero-telemetry autonomous IEEE~1547-2018 Volt--Var and Volt--Watt droop \cite{ieee1547_2018}), and \emph{Tier~2} (telemetered coordinated Volt--Var optimization, unclamped DOEs with mandatory local droop backstop, and optional PV-coupled BESS on $\mathcal{M}$). Throughout this paper, all voltage margins, coupling caps, and tail overshoots are reported strictly in milli-per-unit ($1~\mathrm{mp.u.} = 10^{-3}~\mathrm{p.u.} = 0.1\%$ of nominal voltage, corresponding to $12.66$~V on $12.66$~kV feeders and $20.0$~V on $20$~kV feeders). The main contributions are fourfold:
 \begin{enumerate}
-  \item \textbf{Ex-Ante RSC Zoning with Certified Regret Bound:} We formulate a fast ($<2$~ms) binary zoning procedure (Exempt $\mathcal{G}$ vs.\ Managed $\mathcal{M}$) driven by one prospective nonlinear AC power-flow pass, a branch thermal screen, root-connectedness closure, and sensitivity-based boundary peeling. Leveraging radial path geometry, we prove Lemma~1 (Cutset Uniformity) and Proposition~1 (Constructive Primal-Projection Global Upper Bound $\mathcal{R}^{\mathrm{QP}}(\mathcal{G})\le\overline{\mathcal{R}}(\mathcal{G})$), verified with 0 violations across all 1,415 evaluations, while demonstrating why naive first-order dual linearization fails from both sides.
-  \item \textbf{Rigorous Three-Tier Benchmark and Exact Oracle Evaluation:} Rather than comparing zonal telemetry only against all-site telemetry, we benchmark RSC zoning against matched-reserve IEEE~1547-2018 autonomous \textsf{Local-VV}, \textsf{Local-VV+VW}, diurnal \textsf{OLTC-2step}, \textsf{OLTC+Local-VV}, stacked \textsf{OLTC+RSC-Zonal}, and targeted minimum-cost segment reconductoring, alongside an exact exhaustive 174-state contiguous Oracle on IEEE-33 and a 450-draw randomized queue-aware Monte Carlo benchmark against six same-information partitioning comparators (including Modularity \cite{chai2018tpwrs} and Spectral clustering \cite{sanchezgarcia2014tpwrs}).
-  \item \textbf{Co-Primary Dual Economic Valuation and Investor Equilibrium:} Because retail time-of-use (TOU) bill savings contain utility tariff transfers rather than pure system resource value, all results are reported side by side under \textit{Wholesale-Only} (zero retail transfer) and \textit{Uniform Retail TOU} (2.7:1) valuations, complemented by self-interested investor best-response equilibria (\textsf{Inv-NoMand}, 40\% storage floors, and zonal grid-value storage credits) and multi-tariff BESS capex phase-transition curves.
-  \item \textbf{Stochastic Tail-Risk Audit and Paired 5-Year Real ERA5 Validation:} Operational robustness is audited via $N=1{,}000$ AR(1) Gaussian and heavy-tailed Student-$t(4)$ forecast-error trajectories using the exact Rockafellar--Uryasev $\mathrm{CVaR}_{95}$ \cite{rockafellar2000cvar} (introducing a Hybrid forecast-DOE + autonomous local VV+VW backstop), plus paired chronological continuous-SOC AC power-flow simulations over five complete historical years (2019--2023; 43,824~h/site) of ECMWF ERA5 meteorological reanalysis \cite{hersbach2020era5}.
+  \item \emph{Multi-hour ex-ante RSC zoning with radial coupling peeling:} Running in $3.3$--$11.8$~ms over a five-hour critical snapshot set $\mathcal{T}_{\mathrm{crit}}$, Algorithm~1 enforces root-connected contiguity of $\mathcal{G}$ and peels upstream boundary buses until linearized $\mathcal{G}\to\mathcal{M}$ voltage coupling obeys $\Delta U_c^{\max}=4~\mathrm{mp.u.}$ ($50.6$~V at $12.66$~kV; $80.0$~V at $20$~kV), with exact AC linearization errors below $0.25~\mathrm{mp.u.}$
+  \item \emph{Rigorous primal-projection regret bound and post-telemetry tail-risk insurance:} Leveraging Lemma~1's radial cutset uniform-coupling identity, Proposition~1 establishes explicit sufficient conditions for closed-form Step-2 projection feasibility (holding installed capacities fixed) and proves a global upper bound $\overline{\mathcal{R}}(\mathcal{G})$ on pre-telemetry QP regret, enabling rapid screening of multiple candidate thresholds from a single unrestricted solve. Across 450 randomized brownfield/queue Monte Carlo draws and an exact 174-state contiguous Oracle on IEEE-33, coupling peeling acts as post-telemetry tail-risk insurance rather than a mere median-optimizer.
+  \item \emph{Self-contained convex QP planning, Variational GNE analysis, and dual/EUR valuation:} The full linear-constraint convex QP (with inscribed inverter chord polygons, 8-sided branch thermal octagons, and verified $<10^{-6}$~MW continuous complementarity) is evaluated under co-primary Wholesale-Only (zero retail cross-subsidy) and Uniform Retail TOU valuations, a native German EUR sensitivity on Oberrhein-108, and a formally characterized Investor Variational Generalized Nash Equilibrium (\texttt{VGNE-*}) \cite{facchinei2010gnep}.
+  \item \emph{Unclamped stochastic risk audit and strictly out-of-sample ERA5 validation:} On $N=1{,}000$ AR(1) Gaussian and heavy-tailed Student-$t(4)$ shocks, unclamped ($0$--$100\%$) Forecast-DOE paired with a damped ($\alpha=0.12$) local IEEE~1547-2018 override eliminates overvoltage risk ($0.0\%$ VVP, $\mathrm{CVaR}_{95}=0.00~\mathrm{mp.u.}$) with strict fixed-point contraction ($1.0\times 10^{-5}$~p.u.). Calibrating representative planning days strictly on 2019--2020 ERA5 data and testing chronologically through out-of-sample years 2021--2023 with causal closed-form VVO and PV-coupled Forecast-MPC maps precisely where Tier-2 \texttt{Opt-Zonal} outperforms zero-telemetry \texttt{Local-VV+VW} versus where zero-telemetry \texttt{RSC-T0+T1} is economically preferred.
 \end{enumerate}
 
-Table~\ref{tab:nomenclature} summarizes the principal notation used throughout the article.
+% ============================================================================
+\section{Ex-Ante Radial Sensitivity-Cutset Zoning and Regret Theory}
+\label{sec:method_zoning}
+
+Table~\ref{tab:nomenclature} summarizes principal symbols. Consider a balanced radial MV feeder $\mathcal{T}=(\{0\}\cup\mathcal{N},\mathcal{E})$ with slack substation $0$, $N=|\mathcal{N}|$ non-slack buses, unique parent map $p(i)$ ($p(i)=0$ for trunk roots), path set $\mathcal{P}_i\subseteq\mathcal{E}$, and path impedance matrices $R_{ij}=\sum_{e\in\mathcal{P}_i\cap\mathcal{P}_j} r_e$ and $X_{ij}=\sum_{e\in\mathcal{P}_i\cap\mathcal{P}_j} x_e$ (p.u.\ on $S_{\mathrm{base}}=1$~MVA). Let $C_j^{\mathrm{base}}$ denote existing brownfield PV, $C_j^{\mathrm{tgt}}\ge C_j^{\mathrm{base}}$ total prospective capacity, and $\mathcal{A}=\{j\in\mathcal{N}: C_j^{\mathrm{tgt}}>C_j^{\mathrm{base}}\}$ the pending applicant set.
 
 \input{../tables/tab_nomenclature.tex}
 
-% ==============================================================================
-\section{Ex-Ante Radial Sensitivity-Cutset Zoning and Regret Bound}
-\label{sec:rsc}
+\subsection{Multi-Hour Prospective Screening and Coupling Peeling}
+\label{sec:rsc_algo}
 
-\subsection{Radial Feeder Sensitivity Structure}
-Consider a balanced radial MV distribution network represented as a rooted tree $\mathcal{T}=(\{0\}\cup\mathcal{N},\mathcal{E})$, where bus $0$ is the substation slack bus with regulated voltage $U_0$, $\mathcal{N}=\{1,\dots,N\}$ denotes non-slack buses, and $\mathcal{E}$ denotes the $N$ distribution branches. For each bus $i\in\mathcal{N}$, let $p(i)\in\{0\}\cup\mathcal{N}$ be its unique parent, $\mathcal{P}_i\subseteq\mathcal{E}$ the unique path from bus $0$ to bus $i$, and $r_e, x_e > 0$ the per-unit resistance and reactance of branch $e\in\mathcal{E}$. Under the standard LinDistFlow approximation \cite{farivar2013bfm,huang2021generalized_ldf}, squared bus voltages $v_i = U_i^2$ satisfy
+Evaluating prospective stress on a single feeder-wide snapshot can miss lateral-specific or load-class-specific peaks. Therefore, this study forms a compact critical hour set $\mathcal{T}_{\mathrm{crit}}$ ($|\mathcal{T}_{\mathrm{crit}}|\le 5$) from the ERA5-calibrated planning profiles comprising: (i) the maximum aggregate net-export hour $\arg\max_{t: g_t>0.25}\sum_{j\in\mathcal{N}}(\bar{P}_{t,j}^{\mathrm{AC}}(C_j^{\mathrm{tgt}})-P_{t,j}^{\mathrm{load}})$, (ii) the worst solar-minus-load hour for each customer class (industrial, mixed, residential), and (iii) the peak irradiance hour $\arg\max_t g_t$ plus top remaining net-export hours up to five distinct hours. Vectorized exact nonlinear AC power flows across $\mathcal{T}_{\mathrm{crit}}$ yield worst-hour prospective unity-power-factor nodal voltages $U_i^{\mathrm{prosp}}=\max_{t\in\mathcal{T}_{\mathrm{crit}}} U_{t,i}^{\mathrm{AC}}(\mathbf{C}^{\mathrm{tgt}})$ and branch loadings $\ell_e^{\mathrm{prosp}}=\max_{t\in\mathcal{T}_{\mathrm{crit}}} |S_{t,e}^{\mathrm{AC}}|/\bar{S}_e$.
+
+Initial managed seeds $\mathcal{M}_0$ capture both prospective overvoltage and prospective thermal bottlenecks:
 \begin{equation}
-\mathbf{v} = U_0^2 \mathbf{1} + 2\mathbf{R}\,\mathbf{p} + 2\mathbf{X}\,\mathbf{q},
-\label{eq:ldf}
+  \mathcal{M}_0 = \big\{i\in\mathcal{N} : U_i^{\mathrm{prosp}} > U_{\max} - \Delta U_m\big\}
+  \;\cup\;
+  \bigcup_{e : \ell_e^{\mathrm{prosp}} > \tau_{\mathrm{th}}} \mathcal{D}(e),
+  \label{eq:seed}
 \end{equation}
-where $\mathbf{p}, \mathbf{q}\in\mathbb{R}^N$ are net active and reactive nodal power injections (positive for generation), and the positive-definite shared-path impedance matrices have entries
+where $\Delta U_m = 10~\mathrm{mp.u.}$ ($0.010~\mathrm{p.u.}$), $\tau_{\mathrm{th}}=0.85$, and $\mathcal{D}(e)$ is the set of buses downstream of branch $e$. Taking the root-connected component of $\mathcal{N}\setminus\mathcal{M}_0$ enforces administrative contiguity: every descendant of a managed bus enters $\mathcal{M}$, guaranteeing that $\{0\}\cup\mathcal{G}$ is a single connected subtree rooted at the substation.
+
+Contiguity alone does not prevent electrically heavy pending applications inside $\mathcal{G}$ from pushing downstream managed subtrees beyond controllable headroom. Under Tier-0 unity-PF exemption ($\Delta Q_j^{\mathrm{pend}}=0$ for $j\in\mathcal{G}$), the linearized active-injection voltage shift imposed by exempt pending PV $\Delta P_j^{\mathrm{pend}}=\max_{t\in\mathcal{T}_{\mathrm{crit}}}(\bar{P}_{t,j}^{\mathrm{AC}}(C_j^{\mathrm{tgt}})-\bar{P}_{t,j}^{\mathrm{AC}}(C_j^{\mathrm{base}}))$ on any managed bus $i\in\mathcal{M}$ is
 \begin{equation}
-R_{ij} = \sum_{e \in \mathcal{P}_i \cap \mathcal{P}_j} r_e, \qquad
-X_{ij} = \sum_{e \in \mathcal{P}_i \cap \mathcal{P}_j} x_e.
-\label{eq:rx_mat}
+  \Delta U_i^{\mathcal{G}\to\mathcal{M}} = \frac{1}{U_0}\sum_{j\in\mathcal{G}} R_{ij}\,\Delta P_j^{\mathrm{pend}}.
+  \label{eq:coupling}
 \end{equation}
-Let $C_j^{\mathrm{base}}\ge 0$ denote existing brownfield PV capacity at bus $j$, $C_j^{\mathrm{tgt}}\ge C_j^{\mathrm{base}}$ total target capacity (existing plus pending application), and $\mathcal{A}=\{j\in\mathcal{N}: C_j^{\mathrm{tgt}} > C_j^{\mathrm{base}}\}$ the set of pending applicant sites.
-
-\subsection{Binary Ex-Ante RSC Zoning Algorithm}
-Operational eligibility requires a clean binary decision at connection application time: either bus $j\in\mathcal{G}$ (Stiff-Exempt, eligible for unassisted Tier~0 connection without mandatory storage or telemetry) or $j\in\mathcal{M}=\mathcal{N}\setminus\mathcal{G}$ (Managed, subject to Tier~1 autonomous droop or Tier~2 telemetered DOE+BESS eligibility). Algorithm~\ref{alg:rsc} constructs $(\mathcal{G},\mathcal{M})$ ex ante in four deterministic stages.
-
-First, at the critical high-irradiance, low-load hour $t^*$ (maximum prospective solar-minus-load ratio), a single exact nonlinear AC power flow evaluates unmitigated prospective voltages $U_i^{\mathrm{prosp}}$ and branch thermal loadings $\ell_e^{\mathrm{prosp}}$ with all pending applications injected at unity power factor and inverter AC ceiling $P_{t^*,j}^{\mathrm{prosp}}=\min(a_{t^*}C_j^{\mathrm{tgt}}, C_j^{\mathrm{tgt}}/\rho_{\mathrm{dc}})$. Second, initial managed seeds $\mathcal{M}_0$ collect all buses exceeding the prospective voltage threshold $U_{\max}-\Delta U_m$ (default $\Delta U_m=10$~mV) together with all buses downstream of any branch whose prospective loading exceeds $\tau_{\mathrm{th}}=0.95$ of thermal ampacity. Third, propagating $\mathcal{M}$ downward over all radial descendants enforces \textit{root-connectedness} of $\mathcal{G}$: whenever a bus lies in $\mathcal{M}$, its entire downstream subtree lies in $\mathcal{M}$, guaranteeing that $\mathcal{G}$ forms a single electrically contiguous upstream zone rooted at the substation.
-
-Fourth, an iterative \textit{inter-zone coupling peeling} loop guards against upstream Green PV pushing downstream Managed voltages past their control margin. Define the worst-case prospective voltage rise induced at Managed bus $i\in\mathcal{M}$ by all pending injections in $\mathcal{G}$ as
-\begin{equation}
-\Delta U_i^{\mathcal{G}\to\mathcal{M}} = \frac{1}{U_0}\sum_{j\in\mathcal{G}} R_{ij}\,\Delta P_j^{\mathrm{pend}},
-\label{eq:coup_def}
-\end{equation}
-where $\Delta P_j^{\mathrm{pend}} = P_{t^*,j}^{\mathrm{prosp}} - P_{t^*,j}^{\mathrm{base}} \ge 0$. Because every pending injection in $\mathcal{G}$ contributes non-negatively to $\Delta U_i^{\mathcal{G}\to\mathcal{M}}$, moving the single Green bus $j^*$ with largest marginal contribution $\max_{i\in\mathcal{M}} R_{ij}\Delta P_j^{\mathrm{pend}}/U_0$ (and its radial subtree) from $\mathcal{G}$ into $\mathcal{M}$ ensures that the peak inter-zone coupling is strictly \textit{non-increasing} at every iteration and terminates in at most $|\mathcal{G}|$ steps once $\max_{i\in\mathcal{M}}\Delta U_i^{\mathcal{G}\to\mathcal{M}} \le \Delta U_c^{\max}$ (default $\Delta U_c^{\max}=4$~mV). An optional diagnostic reactive-deficit sub-tier $U_i^{\mathrm{prosp,VV}}$ (useful for distinguishing reactive-sufficient from storage-critical buses inside $\mathcal{M}$) is documented in Supplement Section~S1.3.
+Whenever $\max_{i\in\mathcal{M}} \Delta U_i^{\mathcal{G}\to\mathcal{M}} > \Delta U_c^{\max}$ (default $4~\mathrm{mp.u.}$), Algorithm~1 identifies the worst-coupled managed bus $i^*$ and iteratively peels the highest-coupling exempt bus $j^* = \arg\max_{j\in\mathcal{G}} R_{i^*j}\Delta P_j^{\mathrm{pend}}$---together with its descendants to preserve root-connectivity---from $\mathcal{G}$ into $\mathcal{M}$ until the cap holds. Purely exempt laterals containing no downstream managed subtree receive no reactive/active compensation from $\mathcal{M}$ and therefore rely directly on the prospective margin $\Delta U_m$ (evaluated across $\Delta U_m\in\{5,10,15\}~\mathrm{mp.u.}$ in Section~\ref{sec:res_zoning}). Exact AC perturbation checks at the worst critical hour confirm that the linearization discrepancy $\max_{i\in\mathcal{M}}|\Delta U_i^{\mathcal{G}\to\mathcal{M}} - \Delta U_i^{\mathrm{AC},\mathcal{G}\to\mathcal{M}}|$ remains only $0.17~\mathrm{mp.u.}$ ($2.2$~V) on IEEE-33, $0.07~\mathrm{mp.u.}$ ($0.9$~V) on IEEE-69, and $0.24~\mathrm{mp.u.}$ ($4.9$~V) on $20$~kV underground-cable Oberrhein-108 (Table~\ref{tab:feeders}).
 
 \begin{algorithm}[!t]
-\caption{Ex-Ante Radial Sensitivity-Cutset (RSC) Zoning}
+\caption{Multi-Hour Ex-Ante Radial Sensitivity-Cutset (RSC) Zoning}
 \label{alg:rsc}
 {\scriptsize
-\noindent\textbf{Input:} Radial tree $\mathcal{T}$, impedance matrix $\mathbf{R}$, brownfield $C^{\mathrm{base}}$, queue $C^{\mathrm{tgt}}$, limits $(U_{\max},\bar{S}_e)$, thresholds $(\Delta U_m=10\text{ mV},\,\Delta U_c^{\max}=4\text{ mV},\,\tau_{\mathrm{th}}=0.95)$.\\[2pt]
-\textbf{Output:} Binary partition $(\mathcal{G},\mathcal{M})$ and cutset roots $\mathcal{K}$.\\[3pt]
-1:\ Run one exact nonlinear AC-PF at peak solar-to-load hour $t^*$ under unmitigated unity-PF injection $P_{t^*}^{\mathrm{prosp}}$ to obtain $(U_i^{\mathrm{prosp}},\ell_e^{\mathrm{prosp}})$.\\
-2:\ Voltage seeds: $\mathcal{M}_V \leftarrow \{i\in\mathcal{N}: U_i^{\mathrm{prosp}} > U_{\max}-\Delta U_m\}$.\\
-3:\ Thermal seeds: $\mathcal{M}_T \leftarrow \bigcup_{e:\,\ell_e^{\mathrm{prosp}}>\tau_{\mathrm{th}}}\mathrm{Subtree}(\mathrm{child}(e))$.\\
-4:\ Root-connectedness: $\mathcal{M} \leftarrow \bigcup_{i\in\mathcal{M}_V\cup\mathcal{M}_T}\mathrm{Subtree}(i)$, $\mathcal{G}\leftarrow\mathcal{N}\setminus\mathcal{M}$.\\
-5:\ \textbf{while} $\mathcal{G}\neq\emptyset$ \textbf{and} $\mathcal{M}\neq\emptyset$ \textbf{do}\\
-6:\ \quad $\Delta U_i^{\mathcal{G}\to\mathcal{M}} \leftarrow U_0^{-1}\sum_{j\in\mathcal{G}} R_{ij}\Delta P_j^{\mathrm{pend}}$ for all $i\in\mathcal{M}$.\\
-7:\ \quad \textbf{if} $\max_{i\in\mathcal{M}} \Delta U_i^{\mathcal{G}\to\mathcal{M}} \le \Delta U_c^{\max}$ \textbf{then break}\\
-8:\ \quad $j^* \leftarrow \arg\max_{j\in\mathcal{G}} \bigl(\max_{i\in\mathcal{M}} U_0^{-1} R_{ij}\Delta P_j^{\mathrm{pend}}\bigr)$ (tie-break: max $R_{jj}$).\\
-9:\ \quad Peel subtree: $\mathcal{M}\leftarrow\mathcal{M}\cup\mathrm{Subtree}(j^*)$, $\mathcal{G}\leftarrow\mathcal{N}\setminus\mathcal{M}$.\\
-10:\ \textbf{end while}\\
-11:\ Extract cutset roots $\mathcal{K}\leftarrow\{k\in\mathcal{M}: p(k)\in\{0\}\cup\mathcal{G}\}$.\\
-12:\ \textbf{return} $(\mathcal{G},\mathcal{M},\mathcal{K})$.
+\noindent\textbf{Input:} Radial tree $\mathcal{T}$, matrices $(\mathbf{R},\mathbf{X})$, profiles, capacities $(\mathbf{C}^{\mathrm{base}},\mathbf{C}^{\mathrm{tgt}})$, limits $(U_{\max},\bar{S}_e)$, thresholds $(\Delta U_m=10~\mathrm{mp.u.},\, \tau_{\mathrm{th}}=0.85,\, \Delta U_c^{\max}=4~\mathrm{mp.u.})$.\\[2pt]
+\textbf{Output:} Partition $(\mathcal{G},\mathcal{M})$, cutset roots $\mathcal{K}$, and max coupling $\Delta U_{i^*}^{\mathcal{G}\to\mathcal{M}}$.\\[3pt]
+1:\ Form critical hour set $\mathcal{T}_{\mathrm{crit}}$ ($|\mathcal{T}_{\mathrm{crit}}|\le 5$) and run batched exact AC-PF to obtain $U_i^{\mathrm{prosp}}$, $\ell_e^{\mathrm{prosp}}$, and $\Delta P_j^{\mathrm{pend}}$.\\
+2:\ Form seed set $\mathcal{M}_0$ via \eqref{eq:seed} (voltage margin $\Delta U_m$ and thermal trigger $\tau_{\mathrm{th}}$).\\
+3:\ Enforce root-connectivity: $\mathcal{G}\gets\mathrm{RootConn}(\mathcal{N}\setminus\mathcal{M}_0)$; set $\mathcal{M}\gets\mathcal{N}\setminus\mathcal{G}$.\\
+4:\ \textbf{while} $\mathcal{G}\neq\emptyset$ \textbf{and} $\mathcal{M}\neq\emptyset$ \textbf{do}\\
+5:\ \quad Evaluate $\Delta U_i^{\mathcal{G}\to\mathcal{M}}$ via \eqref{eq:coupling}; set $i^*\gets\arg\max_{i\in\mathcal{M}} \Delta U_i^{\mathcal{G}\to\mathcal{M}}$.\\
+6:\ \quad \textbf{if} $\Delta U_{i^*}^{\mathcal{G}\to\mathcal{M}} \le \Delta U_c^{\max}$ \textbf{then break}\\
+7:\ \quad Select $j^*\gets\arg\max_{j\in\mathcal{G}} R_{i^*j}\Delta P_j^{\mathrm{pend}}$; peel $j^*$ and its subtree from $\mathcal{G}$ into $\mathcal{M}$ and restore $\mathcal{G}\gets\mathrm{RootConn}(\mathcal{G})$.\\
+8:\ \textbf{end while}\\
+9:\ Extract cutset roots $\mathcal{K}\gets\{k\in\mathcal{M}: p(k)\in\{0\}\cup\mathcal{G}\}$ and disjoint subtrees $\{\mathcal{T}_k\}_{k\in\mathcal{K}}$.\\
+10:\ \textbf{return} $(\mathcal{G},\mathcal{M},\mathcal{K},\Delta U_{i^*}^{\mathcal{G}\to\mathcal{M}})$.
 }
 \end{algorithm}
 
-\subsection{Cutset Uniformity and Constructive Primal-Projection Upper Bound}
-Define the cutset root set $\mathcal{K}=\{k\in\mathcal{M}: p(k)\in\{0\}\cup\mathcal{G}\}$ and let $\mathcal{T}_k\subseteq\mathcal{M}$ denote the maximal radial subtree rooted at $k\in\mathcal{K}$. Because $\mathcal{G}$ is root-connected, the managed zone decomposes disjointly as $\mathcal{M}=\bigsqcup_{k\in\mathcal{K}}\mathcal{T}_k$.
+\subsection{Cutset Uniform Coupling and Primal-Projection Regret Bound}
+\label{sec:regret_theory}
 
-\begin{lemma}[Radial Cutset Uniformity and Subtree Impedance Monotonicity]
-\label{lem:cutset}
-For every cutset root $k\in\mathcal{K}$:
-\begin{enumerate}
-  \item Every descendant $i\in\mathcal{T}_k$ satisfies $R_{ij}=R_{kj}$ and $X_{ij}=X_{kj}$ for all $j\in\mathcal{G}$. Hence any active/reactive perturbation $(\Delta P_{t,j},\Delta Q_{t,j})_{j\in\mathcal{G}}$ in the exempt zone induces an identical squared-voltage shift across the entire subtree $\mathcal{T}_k$:
-  \begin{equation}
-  \Delta v_{t,i}^{\mathcal{G}} = 2\sum_{j\in\mathcal{G}}\!\left(R_{kj}\Delta P_{t,j} + X_{kj}\Delta Q_{t,j}\right) \equiv \Delta v_{t,k}^{\mathcal{G}}, \quad \forall i\in\mathcal{T}_k.
-  \label{eq:lem1}
-  \end{equation}
-  \item Every pair $i,m\in\mathcal{T}_k$ satisfies $R_{im}\ge R_{kk}>0$ and $X_{im}\ge X_{kk}>0$.
-\end{enumerate}
+Because $\{0\}\cup\mathcal{G}$ is root-connected, the managed zone decomposes into disjoint radial subtrees $\mathcal{M}=\bigsqcup_{k\in\mathcal{K}}\mathcal{T}_k$ rooted at the cutset $\mathcal{K}=\{k\in\mathcal{M}: p(k)\in\{0\}\cup\mathcal{G}\}$.
+
+\begin{lemma}[Radial Cutset Uniform Coupling]
+For any root-connected partition $(\mathcal{G},\mathcal{M})$, every $k\in\mathcal{K}$, every $i,m\in\mathcal{T}_k$, and every $j\in\mathcal{G}$: (i) $R_{ij}=R_{kj}$ and $X_{ij}=X_{kj}$, so any LinDistFlow injection perturbation on $\mathcal{G}$ produces an identical scalar squared-voltage shift $\Delta v_{t,k}^{\mathcal{G}}$ across all $i\in\mathcal{T}_k$; and (ii) $R_{im}\ge R_{kk}>0$ and $X_{im}\ge X_{kk}>0$.
 \end{lemma}
 
-The proof follows directly from disjoint edge decomposition on radial trees (Supplement Section~S1.1). Lemma~\ref{lem:cutset} enables a rigorous global upper bound on the exact planning operational regret of exempting $\mathcal{G}$. Let $\mathbf{x}^*\in\mathcal{F}_{\mathrm{all}}$ minimize the unrestricted all-site convex planning QP objective $J^{\mathrm{QP}}(\mathbf{x})$ (negative 25-year combined incremental NPV excluding telemetry, formulated in Section~\ref{sec:method}), and let $\mathcal{F}_{\mathrm{RSC}}\subseteq\mathcal{F}_{\mathrm{all}}$ enforce exemption on $\mathcal{G}$ (zero BESS, unity PF, zero curtailment for $j\in\mathcal{G}$). The exact QP operational regret is $\mathcal{R}^{\mathrm{QP}}(\mathcal{G}) = J^{\mathrm{QP}}(\mathbf{x}_{\mathrm{RSC}}^*) - J^{\mathrm{QP}}(\mathbf{x}^*)\ge 0$.
+Let $\mathcal{F}_{\mathrm{all}}$ and $\mathcal{F}_{\mathrm{RSC}}\subseteq\mathcal{F}_{\mathrm{all}}$ denote the convex feasible sets of the unrestricted (\texttt{Opt-All}) and RSC-exempted (\texttt{Opt-Zonal}) planning QPs formulated in Section~\ref{sec:qp_formulation}, with annualized LinDistFlow cost $J^{\mathrm{QP}}(\mathbf{x})$ and global minima $\mathbf{x}^*$, $\mathbf{x}_{\mathrm{RSC}}^*$. The exact pre-telemetry QP operational regret is $\mathcal{R}^{\mathrm{QP}}(\mathcal{G})=J^{\mathrm{QP}}(\mathbf{x}_{\mathrm{RSC}}^*)-J^{\mathrm{QP}}(\mathbf{x}^*)\ge 0$.
 
-\begin{proposition}[Constructive Primal-Projection Global Upper Bound]
-\label{prop:primal}
-Given $\mathbf{x}^*\in\mathcal{F}_{\mathrm{all}}$ and a root-connected RSC partition $(\mathcal{G},\mathcal{M})$, construct $\tilde{\mathbf{x}}$ by:
+\begin{proposition}[Sufficient Conditions and Primal-Projection Regret Bound]
+Given $\mathbf{x}^*\in\mathcal{F}_{\mathrm{all}}$ and a root-connected partition $(\mathcal{G},\mathcal{M})$, zeroing all exempt-zone controls and storage on $\mathcal{G}$ (Step~1) induces shift $\Delta v_{t,i}^{\mathcal{G}}$ (constant across each $\mathcal{T}_k$ by Lemma~1).
 \begin{enumerate}
-  \item Removing BESS, reactive dispatch, and curtailment on all $j\in\mathcal{G}$ (holding $C_j=C_j^*$ for $j\in\mathcal{G}$), inducing uniform subtree squared-voltage shifts $\Delta v_{t,k}^{\mathcal{G}}$ on each $\mathcal{T}_k$ via Lemma~\ref{lem:cutset}(1).
-  \item For each cutset root $k\in\mathcal{K}$ and daytime hour $t$ with exceedance $\delta_{t,k}=\max_{i\in\mathcal{T}_k}(v_{t,i}^*+\Delta v_{t,k}^{\mathcal{G}})-v_{\max}^{\mathrm{LDF}}>0$, absorbing incremental reactive power $\Delta Q_{t,m}\le 0$ on managed sites $m\in\mathcal{T}_k\cap\mathcal{A}$ up to inverter octagon headroom, followed if necessary by active curtailment $\Delta P_{t,m}\le 0$, such that
+  \item If (C1) every exempt bus $i\in\mathcal{G}$ (including purely exempt laterals) remains strictly inside $[v_{\min}^{\mathrm{LDF}}, v_{\max}^{\mathrm{LDF}}]$, and (C2) for every cutset $k\in\mathcal{K}$ with daytime overshoot $\delta_{t,k}>0$, managed applicants $\mathcal{A}_k=\mathcal{T}_k\cap\mathcal{A}$ are non-empty and satisfy $2X_{kk}\Delta Q_{t,k}^{\mathrm{avail}} + 2R_{kk}\Delta P_{t,k}^{\mathrm{avail}} \ge \delta_{t,k}$ while respecting $5\%$ annual curtailment, thermal octagon, and lower-voltage limits, then closed-form reactive absorption and active trimming inside $\mathcal{A}_k$ (Step~2, holding all capacities fixed) yields $\tilde{\mathbf{x}}_{\mathrm{CF}}\in\mathcal{F}_{\mathrm{RSC}}$ in $<1$~ms.
+  \item Otherwise, whenever $\mathcal{F}_{\mathrm{RSC}}\neq\emptyset$, solving a reduced managed-only QP with frozen $\mathcal{G}$ exemptions (Step~3) yields a strictly feasible fallback $\tilde{\mathbf{x}}_{\mathrm{proj}}\in\mathcal{F}_{\mathrm{RSC}}$.
+  \item For either $\tilde{\mathbf{x}}\in\{\tilde{\mathbf{x}}_{\mathrm{CF}},\tilde{\mathbf{x}}_{\mathrm{proj}}\}$, the pre-telemetry QP regret satisfies the certified global upper bound
   \begin{equation}
-  2X_{kk}\!\!\sum_{m\in\mathcal{T}_k\cap\mathcal{A}}\!\!(-\Delta Q_{t,m}) + 2R_{kk}\!\!\sum_{m\in\mathcal{T}_k\cap\mathcal{A}}\!\!(-\Delta P_{t,m}) \ge \delta_{t,k}.
-  \label{eq:prop1_comp}
+    0 \le \mathcal{R}^{\mathrm{QP}}(\mathcal{G}) \le \overline{\mathcal{R}}(\mathcal{G}) \triangleq J^{\mathrm{QP}}(\tilde{\mathbf{x}}) - J^{\mathrm{QP}}(\mathbf{x}^*),
+    \label{eq:prop1}
   \end{equation}
-  By Lemma~\ref{lem:cutset}(2), $X_{im}\ge X_{kk}$ and $R_{im}\ge R_{kk}$ guarantee $v_{t,i}(\tilde{\mathbf{x}})\le v_{\max}^{\mathrm{LDF}}$ for all $i\in\mathcal{T}_k$ simultaneously.
-  \item Whenever this closed-form point satisfies all thermal, substation reverse-power, undervoltage, and 5\% annual curtailment constraints, $\tilde{\mathbf{x}}\in\mathcal{F}_{\mathrm{RSC}}$ directly; otherwise, freezing Green variables at their exempt values and minimizing $J^{\mathrm{QP}}$ solely over $\mathcal{M}$ yields a strictly feasible projection $\tilde{\mathbf{x}}\in\mathcal{F}_{\mathrm{RSC}}$.
+  and exact nonlinear AC regret satisfies $\mathcal{R}^{\mathrm{AC}}(\mathcal{G})\le\overline{\mathcal{R}}(\mathcal{G}) + |\mathcal{R}^{\mathrm{AC}}(\mathcal{G})-\mathcal{R}^{\mathrm{QP}}(\mathcal{G})|$.
 \end{enumerate}
-Because $\tilde{\mathbf{x}}\in\mathcal{F}_{\mathrm{RSC}}$, global optimality of $\mathbf{x}_{\mathrm{RSC}}^*$ certifies
-\begin{equation}
-0 \le \mathcal{R}^{\mathrm{QP}}(\mathcal{G}) \le \overline{\mathcal{R}}(\mathcal{G}) \triangleq J^{\mathrm{QP}}(\tilde{\mathbf{x}}) - J^{\mathrm{QP}}(\mathbf{x}^*).
-\label{eq:prop1_bound}
-\end{equation}
 \end{proposition}
 
-\noindent\textit{Remark (Why naive first-order dual linearization fails):} A tempting alternative is to estimate regret via $\sum_{t,i\in\mathcal{M}}\lambda_{t,i}^*[\Delta v_{t,i}^{\mathcal{G}}]_+$, where $\lambda_{t,i}^*$ are voltage dual multipliers of $\mathbf{x}^*$. However, first-order dual sensitivity ignores both direct private cost changes on $\mathcal{G}$ (lost Green BESS arbitrage or avoided Green BESS capex) and second-order quadratic $I^2R$ line-loss curvature. Consequently, it is neither a global upper bound nor a global lower bound: it underestimates regret by up to $135\times$ when Green buses would otherwise deploy retail-arbitrage storage (Oberrhein-108 Retail, $0.006$ vs.\ $0.831$~M~CNY), yet overestimates regret on IEEE-69 Wholesale ($0.0063$ vs.\ $0.0039$~M~CNY). Proposition~\ref{prop:primal} resolves this rigorously by certifying a valid global primal upper bound at every operating point (complete proof in Supplement Section~S1.2).
+Complete proofs of Lemma~1 and Proposition~1 appear in Supplement~S1.1--S1.2. Importantly, Proposition~1 is an \emph{ex-post} bound relative to a single unrestricted \texttt{Opt-All} solve $\mathbf{x}^*$: its practical value is allowing a DSO to certify and rank $M$ candidate thresholds or partitions via $<1$~ms Step-2 projections using one QP solve instead of $M+1$ solves. Rather than reporting the tautological inequality $J^{\mathrm{QP}}(\mathbf{x}_{\mathrm{RSC}}^*)\le J^{\mathrm{QP}}(\tilde{\mathbf{x}})$ as an empirical finding, Section~\ref{sec:res_mc} evaluates Proposition~1 on its substantive metrics: closed-form Step-2 feasibility rate, tightness ratio $\overline{\mathcal{R}}/\mathcal{R}^{\mathrm{QP}}$, and exact AC--QP gap $|\mathcal{R}^{\mathrm{AC}}-\mathcal{R}^{\mathrm{QP}}|$.
 
-% ==============================================================================
-\section{Three-Tier Planning, Economic Valuation, and Verification Methodology}
-\label{sec:method}
+% ============================================================================
+\section{Planning Optimization, Variational GNE, and Operational Control}
+\label{sec:planning_model}
 
-\subsection{Benchmark Feeders and Voltage Standards}
-Three balanced radial MV feeders spanning rural resistive overhead lines and urban/suburban European cable-overhead networks are evaluated (Table~\ref{tab:feeders}):
-\begin{itemize}
-  \item \textbf{IEEE-33 (12.66~kV)} and \textbf{IEEE-69 (12.66~kV)} \cite{baran1989network,baran1989capacitor}: Operated under Chinese MV statutory limits $[0.93,1.07]$~p.u.\ ($\pm 7\%$, GB/T~12325--2008 \cite{gbt12325_2008}), 6.3~MVA substation rating with 80\% reverse-power ceiling ($5.04$~MVA), brownfield PV of 3.85~MW (13 buses) and 4.55~MW (14 buses), and pending queues of 4.35~MW (13 sites) and 3.65~MW (14 sites).
-  \item \textbf{Oberrhein-108 (20~kV):} Extracted as Substation~319's largest radially operated connected component (108 buses, 107 lines, 63.8~km) from pandapower's generic synthetic German MV benchmark \texttt{mv\_oberrhein} \cite{thurner2018pandapower}. All 107 line parameters, 86 loads (21.96~MW active peak), and 93 brownfield DERs (12.17~MW) are preserved unmodified, while 24 pending PV applications totaling 19.97~MW$_{\mathrm{dc}}$ are added across trunk and lateral buses (complete 51-site per-bus inventory in Supplement Table~S1). Whereas EN~50160 specifies $\pm 10\%$ statutory supply-voltage bounds \cite{en50160}, German MV connection rules (VDE-AR-N~4110 \cite{vde4110_2018}) allocate a tighter 2\% steady-state DER voltage-rise share and European DSOs commonly plan MV feeders within $\pm 5\%$ ($[0.95,1.05]$~p.u.), which we adopt as our conservative 20~kV planning band alongside the 25.0~MVA substation rating (20.0~MVA reverse ceiling).
-\end{itemize}
+\subsection{ERA5-Calibrated Benchmark Feeders}
+\label{sec:feeders}
+
+Three radial MV feeders spanning distinct impedance, voltage, and cable/overhead regimes are examined (Table~\ref{tab:feeders}, Fig.~\ref{fig:topology}): (i) Baran--Wu IEEE-33 ($12.66$~kV, overhead-dominated high $R/X$, statutory band $[0.93,1.07]$~p.u.\ per GB/T 12325 \cite{gbt12325_2008}, $3.85$~MW existing PV, $4.35$~MW pending across 13 sites); (ii) Baran--Wu IEEE-69 ($12.66$~kV, long lateral topology, $4.55$~MW existing PV, $3.65$~MW pending across 14 sites); and (iii) Substation~319's 108-bus radial subnetwork extracted from pandapower \texttt{mv\_oberrhein} \cite{thurner2018pandapower} ($20$~kV German underground cable network, tight statutory band $[0.95,1.05]$~p.u.\ per VDE-AR-N 4110 \cite{vde4110_2018}, 93 brownfield DERs totaling $12.17$~MW, and 24 pending PV applications totaling $19.97$~MW; full 51-site inventory in Supplement Table~S1).
+
+To prevent training-to-test climate mismatch in chronological validation, five seasonal/extreme representative planning days ($T=120$ hours, weights $w_t$ summing to $8{,}760$~h/yr) are calibrated strictly from ECMWF ERA5 \cite{hersbach2020era5} training years 2019--2020 (matching exact training-period equivalent full-load hours: $1{,}299$~h/yr Nanjing for IEEE-33/69 and $1{,}193$~h/yr Karlsruhe for Oberrhein-108), reserving 2021--2023 ($26{,}280$~h/site) as a strictly out-of-sample holdout set.
 
 \input{../tables/tab2_feeders.tex}
-
-\subsection{Convex Planning Formulation and Exact AC Verification}
-Multi-season hosting and storage planning is solved over $T=120$ hourly intervals representing five weighted seasonal typical days (clear summer, peak industrial, cloudy summer, spring/autumn shoulder, and winter; $\sum_{d=1}^5 w_d = 365$). Let $\mathcal{F}_{\mathrm{ctrl}}\subseteq\mathcal{N}$ and $\mathcal{F}_{\mathrm{bess}}\subseteq\mathcal{N}$ denote the bus masks permitted to deploy active/reactive inverter control and co-located BESS, respectively. Decision variables include installed PV capacity $C_j\in[C_j^{\mathrm{base}},C_j^{\mathrm{tgt}}]$ (DC rating, with inverter AC rating $S_j^{\mathrm{inv}}=C_j/\rho_{\mathrm{dc}}$ at $\rho_{\mathrm{dc}}=1.20$), BESS energy $E_j\ge 0$ (2-h duration, $P_j^B=0.5E_j$, round-trip efficiency $\eta^2=0.9025$, $\mathrm{SoC}\in[0.10,0.90]E_j$, daily cyclic reset at $0.25E_j$), hourly active/reactive PV dispatch $(P_{t,j}^{\mathrm{PV}},Q_{t,j})$, BESS charge/discharge $(P_{t,j}^{\mathrm{ch}},P_{t,j}^{\mathrm{dis}})$, nodal import/export $(P_{t,j}^{\mathrm{in}},P_{t,j}^{\mathrm{out}})$, branch flows $(P_{t,e}^{\mathrm{br}},Q_{t,e}^{\mathrm{br}})$, and squared voltages $v_{t,i}$.
-
-For exempt sites $j\notin\mathcal{F}_{\mathrm{ctrl}}$, $P_{t,j}^{\mathrm{PV}}=\min(a_t C_j, S_j^{\mathrm{inv}})$ and $Q_{t,j}=0$ rigidly. For managed sites $j\in\mathcal{F}_{\mathrm{ctrl}}$, reactive capability $|Q_{t,j}|\le 0.44 S_j^{\mathrm{inv}}$ and apparent power $(P_{t,j}^{\mathrm{PV}})^2+Q_{t,j}^2\le (S_j^{\mathrm{inv}})^2$ are enforced via a four-cut inscribed octagon (guaranteed conservative), subject to an annual active curtailment cap of 5\%. Branch thermal ratings $(P_{t,e}^{\mathrm{br}})^2+(Q_{t,e}^{\mathrm{br}})^2\le\bar{S}_e^2$ and substation reverse power $-\sum_{e\in\delta(0)} P_{t,e}^{\mathrm{br}}\le 0.80\,S_{\mathrm{sub}}^{\max}$ are imposed via exact second-order cones / linear cuts. To account for LinDistFlow's omission of second-order $I^2r_e$ voltage drop, planning voltage limits include deterministic buffers:
-\begin{equation}
-(U_{\min}+\beta_{\mathrm{lo}})^2 \le v_{t,i} \le (U_{\max}-\beta_{\mathrm{hi}})^2,
-\label{eq:vbuf}
-\end{equation}
-with $\beta_{\mathrm{lo}}=6.0$~mV (preventing evening-peak AC undervoltage) and $\beta_{\mathrm{hi}}=4.0$~mV (12.66~kV) or $2.5$~mV (20~kV). Branch active losses in the QP objective are captured convexly via $\sum_{e\in\mathcal{E}} r_e[(P_{t,e}^{\mathrm{br}})^2+(Q_{t,e}^{\mathrm{br}})^2]/U_0^2$. All QPs are solved with Clarabel at $10^{-6}$ tolerance, followed by exact nonlinear backward/forward sweep AC power flow across all 120 planning hours using exact AC losses in the 25-year discounted cash-flow (DCF) evaluation; any solution violating $[U_{\min},U_{\max}]$ by more than $0.1$~mV ($10^{-4}$~p.u.) is flagged infeasible.
-
-\subsection{Three-Tier Benchmarks and Reconductoring Alternative}
-To isolate the genuine value of RSC zoning against zero-telemetry alternatives, we evaluate 12 strategies under matched deterministic planning voltage reserves ($\beta_{\mathrm{hi}}$):
-\begin{itemize}
-  \item \textbf{Tier~0:} \textsf{Rigid} ($\mathcal{F}_{\mathrm{ctrl}}=\mathcal{F}_{\mathrm{bess}}=\emptyset$); \textsf{OLTC-2step} (diurnal two-step substation tap optimization within $[0.97,1.03]$~p.u., daytime 08:00--16:00 vs.\ off-peak 17:00--07:00, zero site telemetry); and \textsf{Reconductoring-MinCost} (greedy top-$k$ bottleneck branch reconductoring for $k\in\{0,\dots,12\}$ at 450/650~kCNY/km, halving $r_e,x_e$ and doubling $\bar{S}_e$; Supplement Section~S2).
-  \item \textbf{Tier~1 (Zero Site Telemetry):} \textsf{Fixed-PF95} (constant $\cos\phi=0.95$ absorbing); \textsf{VoltWatt-Only} (active curtailment only); \textsf{Local-VV} (IEEE~1547-2018 Cat.~B autonomous Volt--Var droop: deadband to $V_3=1.040$/$1.025$~p.u., full $-0.44S^{\mathrm{inv}}$ absorption at $V_4=1.060$/$1.045$~p.u., solved via damped exact nonlinear AC-PF fixed-point iteration with matched planning voltage reserve); \textsf{Local-VV+VW} (adding Volt--Watt droop starting at $V_{\mathrm{vw1}}=V_4$, i.e., $1.060$--$1.070$ / $1.045$--$1.050$~p.u. per IEEE~1547-2018); and \textsf{OLTC+Local-VV} (combining diurnal OLTC tap shift with autonomous \textsf{Local-VV}). A sensitivity \textsf{Local-VV (NoMargin)} relaxing the reserve to $0.5$~mV is also reported.
-  \item \textbf{Tier~2 (Telemetered Managed):} \textsf{Mand-Uniform} and \textsf{Mand-Zonal} (40\% energy-ratio BESS mandate $=20\%$ power for 2~h applied uniformly vs.\ inside $\mathcal{M}$); \textsf{Zonal-Ctrl} (RSC control without BESS); \textsf{Opt-Zonal} (RSC control and optimal BESS inside $\mathcal{M}$); \textsf{OLTC+RSC-Zonal} (stacking diurnal OLTC with re-evaluated RSC zoning at the daytime tap); and \textsf{Opt-All} (universal all-site telemetry and BESS eligibility).
-\end{itemize}
-
-\subsection{Co-Primary Dual Valuation, Investor Equilibrium, and Telemetry Cost}
-A known pitfall in behind-the-meter economic evaluation is conflating private retail TOU bill savings (which include fixed network-charge transfers) with genuine system resource value. We therefore present two co-primary valuations throughout:
-\begin{enumerate}
-  \item \textbf{Wholesale-Only (Zero Retail Transfer):} Both self-consumed and exported PV energy are valued at the system marginal energy price ($\pi_{t}^{\mathrm{buy}}$: 0.25~CNY/kWh midday solar trough 10:00--15:00, 0.30~CNY/kWh night valley 23:00--06:00, 0.42~CNY/kWh shoulder, and 0.68~CNY/kWh peak 08:00--09:00 and 17:00--21:00; export settlement $\pi_{t}^{\mathrm{sell}}=\max(\pi_{t}^{\mathrm{buy}}-0.02,\,0.05)$~CNY/kWh), eliminating all retail-rate network-charge cross-subsidies.
-  \item \textbf{Uniform Retail TOU (2.7:1):} On-site consumption offsets retail industrial/commercial TOU tariffs (0.38 valley, 0.58 midday trough, 0.68 flat, 0.90 morning peak, 1.02~CNY/kWh evening peak), while net exports earn wholesale feed-in rates (0.25 midday, 0.30 otherwise). A third tariff (\textit{Compressed Retail 2.0:1}, 0.45 valley / 0.68 flat / 0.90~CNY/kWh peak) is added in Section~\ref{sec:capex_ofat} to map the BESS capex crossover continuously.
-\end{enumerate}
-
-Project economics span 25~years at $r=6\%$ real discount rate (annuity factor 12.7834), PV capex 3,200~CNY/kW$_{\mathrm{dc}}$ (1.5\%/yr O\&M, 0.5\%/yr degradation), all-in BESS capex 1.30~CNY/Wh (High Capex baseline) and 0.80~CNY/Wh (Low Capex future scenario, with Year-12 replacement at 70\% capex, 2.0\%/yr O\&M, and 0.02~CNY/kWh throughput wear), and DSO line-loss valuation at 0.55~CNY/kWh. All incremental NPVs ($\Delta\mathrm{NPV}$) are measured strictly relative to the brownfield feeder without pending PV.
-
-Per-site telemetry cost is anchored to utility-reported MV DER benchmarks in the NREL Distribution Grid Integration Unit Cost Database \cite{nrel_dgicdb} and Horowitz et al.\ \cite{horowitz2019nrel}: $c_{\mathrm{tel}}=25$~kCNY/site ($\approx$ USD~3,500 for an IEEE~2030.5/IEC~60870-5-104 gateway, transducers, and SCADA commissioning) plus 2.5~kCNY/site-yr (10\%/yr) ongoing communications and DMS O\&M (25-year present value 56.96~kCNY/site). To eliminate sensitivity to this point assumption, we compute the exact three-tier break-even telemetry capex $c_{\mathrm{tel}}^*$ between any pair of strategies $(A,B)$ differing in telemetered site count $\Delta N_{\mathrm{site}} = N_{\mathrm{site}}^B - N_{\mathrm{site}}^A > 0$:
-\begin{equation}
-c_{\mathrm{tel}}^*(A\to B) = \frac{\Delta\mathrm{NPV}_{\mathrm{notel}}^B - \Delta\mathrm{NPV}_{\mathrm{notel}}^A}{\Delta N_{\mathrm{site}}\,(1 + 0.10\,\mathrm{AF}_{25})}.
-\label{eq:ctel}
-\end{equation}
-
-Finally, to test incentive alignment beyond the social-planner optimum, we solve \textbf{Self-Interested Investor Best-Response Equilibria} (\textsf{Inv-*}) in which investors maximize strictly private incremental NPV (zero weight on DSO line losses or telemetry) subject to feeder safety limits and DSO rules: \textsf{Inv-NoMand} (uncoordinated), \textsf{Inv-MandU} and \textsf{Inv-MandZ} (40\% storage \textit{floor} $E_j\ge 0.40(C_j-C_j^{\mathrm{base}})$), and \textsf{Inv-Credit150} / \textsf{Inv-Credit300} (DSO-funded 150 or 300~CNY/kWh upfront storage credit restricted to $\mathcal{M}$).
-
-\subsection{Stochastic Tail-Risk Audit and Paired 5-Year Real ERA5 Validation}
-Intra-day forecast uncertainty is evaluated on IEEE-33 \textsf{Opt-Zonal} via $N=1{,}000$ coupled AR(1) trajectories ($\phi=0.75$, 1-h-ahead solar RMSE $\sigma_{\mathrm{PV}}=12\%$ \cite{feng2019solar_tste}, load RMSE $\sigma_L=6\%$, inter-bus spatial correlation $0.70$) under both Gaussian and heavy-tailed Student-$t(\nu=4)$ innovations, negative PV--load correlation ($\rho=-0.30$), and sunrise initial SOC sensitivity ($\mathrm{SoC}_0\in\{10,25,50,70\}\%$). Let $e^{(s)}=\max(\max_{t,i} U_{t,i}^{(s)}-U_{\max},0)$ be trajectory $s$'s worst nonlinear AC overvoltage exceedance. We report exact Clopper--Pearson 95\% confidence intervals for Voltage Violation Probability (VVP) and the exact Rockafellar--Uryasev conditional value-at-risk over the worst $M=\lceil 0.05N\rceil=50$ trajectories \cite{rockafellar2000cvar}:
-\begin{equation}
-\mathrm{CVaR}_{95} = \frac{1}{M}\sum_{r=N-M+1}^{N} e_{(r)},
-\label{eq:cvar}
-\end{equation}
-comparing open-loop dispatch, standalone IEEE~1547-2018 local droop, forecast-based DOE recourse across voltage safety margins $0$--$20$~mV, and a \textbf{Hybrid Fcst-DOE (9~mV) + Local VV+VW Backstop} architecture.
-
-Long-term chronological realism is tested over five complete historical years (2019--2023; 43,824~h/site including leap year 2020) of ECMWF ERA5 hourly solar radiation and 2-m ambient temperature \cite{hersbach2020era5} at Nanjing, China (IEEE-33/69, annual EFLH 1,270--1,384~h/yr) and Karlsruhe/Oberrhein, Germany (Oberrhein-108, EFLH 1,171--1,266~h/yr; thermal derating and load modulation documented in Supplement Section~S5). Using strictly causal zero-foresight continuous-SOC BESS dispatch, we run two exact nonlinear AC-PF passes per year: Pass~1 (uncorrected unity-PF open-loop violation hours) and Pass~2 (real-time autonomous droop or coordinated sensitivity-weighted zonal DOE), reporting residual closed-loop violations, reactive effort (Mvarh/yr), curtailment (\%), realized NPVs, and exact paired 5-year Student-$t$ ($\mathrm{df}=4$) 95\% confidence intervals.
-
-% ==============================================================================
-\section{Numerical Results}
-\label{sec:results}
-
-\subsection{RSC Zoning Structure, Peeling Ablation, and Exact 174-State Oracle}
-Fig.~\ref{fig:topology} and Table~\ref{tab:feeders} display the binary ex-ante RSC partitions ($\Delta U_m=10$~mV, $\Delta U_c^{\max}=4$~mV) across all three feeders. On IEEE-33, RSC exempts 9 upstream buses (2 of 13 applicant sites) with 2 boundary buses peeled, reducing inter-zone voltage coupling by 57\% from 4.20~mV (\textsf{RSC-NoPeel}) to 1.81~mV across $|\mathcal{K}|=2$ cutset roots. On IEEE-69, peeling 7 boundary buses reduces coupling by 77\% from 4.35~mV to 0.99~mV while exempting 37 buses (2 of 14 applicant sites; $|\mathcal{K}|=4$). On Oberrhein-108, RSC exempts 72 buses (10 of 24 applicant sites; 41.7\% of queue sites) with $|\mathcal{K}|=1$ cutset root, 1.61~mV coupling, and 1 branch triggering the prospective thermal screen ($\tau_{\mathrm{th}}=0.95$). Prospective AC-PF plus RSC zoning completes in 1.1--2.0~ms, compared with 2.5--12.6~s for the downstream 120-h convex QP.
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{../figures/fig1_topology_zoning.pdf}
-\caption{Radial feeder topologies and ex-ante binary RSC partitions ($\Delta U_m=10$~mV, $\Delta U_c^{\max}=4$~mV) across (a)~IEEE-33, (b)~IEEE-69, and (c)~Oberrhein-108, showing root-connected Stiff-Exempt zone $\mathcal{G}$, Managed zone $\mathcal{M}$, pending applicant sites, and cutset boundary roots $\mathcal{K}$.}
+\caption{Radial tree topologies and multi-hour ex-ante RSC zoning ($\Delta U_m=10~\mathrm{mp.u.}$, $\Delta U_c^{\max}=4~\mathrm{mp.u.}$, $|\mathcal{T}_{\mathrm{crit}}|=5$) on (a)~IEEE-33 ($12.66$~kV), (b)~IEEE-69 ($12.66$~kV), and (c)~Oberrhein-108 ($20$~kV). Diamonds denote cutset boundaries $\mathcal{K}$ separating the root-connected Stiff-Exempt zone $\mathcal{G}$ from managed subtrees $\mathcal{M}$.}
 \label{fig:topology}
 \end{figure*}
 
-The full $3\times 5$ parameter and peeling ablation ($\Delta U_m\in\{5,10,15\}$~mV $\times$ $\Delta U_c^{\max}\in\{2,4,6,8,\infty\}$~mV; 90 cells across all 3 feeders and 2 tariffs, Supplement Table~S2 and Fig.~\ref{fig:capex_ablation}b) reveals a clear engineering trade-off. On IEEE-33 Wholesale, tightening $\Delta U_c^{\max}$ from 6--8~mV (or No-Peel) to 4~mV cuts coupling from 4.20 to 1.81~mV and slashes operational regret by $6.4\times$ (from 0.076~M / 1.39\% down to 0.012~M / 0.22\%), while exempting 2 rather than 4 sites (so NetGain at 25~kCNY/site is +0.102~M vs.\ +0.152~M). On IEEE-69 Wholesale, tightening $\Delta U_c^{\max}$ to 4~mV reduces regret by $8.0\times$ (0.73\% to 0.09\%) while exempting 2 rather than 5 sites (+0.110~M vs.\ +0.253~M). Proposition~\ref{prop:primal} passes on all 90/90 ablation cells with 100\% closed-form feasibility.
+\subsection{Self-Contained Convex QP Planning Formulation}
+\label{sec:qp_formulation}
 
-To benchmark against theoretical optimality without heuristic bias, we exhaustively enumerated all 174 mathematically distinct root-connected candidate partitions on IEEE-33 under both tariffs (Fig.~\ref{fig:mc_oracle}b; Supplement Table~S3). The exact contiguous Oracle exempts 5 of 13 sites, yielding 4.953~M~CNY (Wholesale) and 9.689~M~CNY (Retail). \textsf{RSC-8mV} (exempting 4 sites) reaches Rank~14/174 in Wholesale (gap 0.066~M = 1.3\%) and Rank~5/174 in Retail (gap 0.033~M = 0.34\%). \textsf{RSC-4mV} (exempting 2 sites for tighter 1.81~mV coupling protection) ranks 34/174 (Wholesale) and 19/174 (Retail), whereas $k$-Means over-conservatively exempts 0 sites (Rank~71/44) and queue-blind $U^{\mathrm{base}}$ over-exempts 9 sites, collapsing to Rank~86/174 (Wholesale) and Rank~121/174 (Retail, losing $-0.355$~M vs.\ \textsf{Opt-All}).
+Let $\mathcal{F}_{\mathrm{ctrl}}\subseteq\mathcal{A}$ and $\mathcal{B}\subseteq\mathcal{A}$ denote the subsets of applicant buses eligible for smart-inverter control and PV-coupled BESS deployment, respectively. The planning problem minimizes annualized system cost (excluding fixed per-site telemetry cost, which is accounted identically in the 25-year discounted cash flow):
+\begin{align}
+  \min_{\mathbf{x}}\; & \sum_{j\in\mathcal{A}} a_{\mathrm{PV}}(C_j - C_j^{\mathrm{base}})
+  + \sum_{j\in\mathcal{B}} (a_{\mathrm{BESS}} - \mathrm{CRF}\cdot\kappa_j) E_j \nonumber\\
+  & + \sum_{t=1}^T w_t\!\Bigg[\sum_{j\in\mathcal{B}} c_{\mathrm{wear}}(P_{t,j}^{\mathrm{ch}} + P_{t,j}^{\mathrm{dis}})
+  + \sum_{j\in\mathcal{A}} (\pi_{t,j}^{\mathrm{buy}} P_{t,j}^{\mathrm{in}} - \pi_{t,j}^{\mathrm{sell}} P_{t,j}^{\mathrm{out}})\Bigg] \nonumber\\
+  & + \theta_{\mathrm{loss}} \sum_{t=1}^T w_t c_{\mathrm{loss}} \sum_{e=1}^N \frac{r_e}{U_0^2}\big((P_{t,e}^{\mathrm{br}})^2 + (Q_{t,e}^{\mathrm{br}})^2\big),
+  \label{eq:qp_obj}
+\end{align}
+where $a_{\mathrm{PV}}$ and $a_{\mathrm{BESS}}$ include capital recovery ($r=6\%$, 25-year life, year-12 BESS replacement at $70\%$ capex) and annual O\&M ($1.5\%$ PV, $2.0\%$ BESS), $\kappa_j$ is an optional upfront DSO storage credit ($\kappa_j=0$ unless testing credits), and $\theta_{\mathrm{loss}}=1$ for the Social Planner (versus $\theta_{\mathrm{loss}}=0$ for the Investor Variational GNE in Section~\ref{sec:vgne}). The objective \eqref{eq:qp_obj} is minimized subject to purely linear constraints:
+\begin{align}
+  & C_j^{\mathrm{base}} \le C_j \le C_j^{\mathrm{tgt}},\quad 0 \le P_{t,j}^{\mathrm{PV}} \le \bar{P}_{t,j}^{\mathrm{AC}}(C_j) \triangleq \min(g_t,\rho_{\mathrm{dc}}^{-1})C_j, \label{eq:qp_pv}\\
+  & P_{t,j}^{\mathrm{PV}} = \bar{P}_{t,j}^{\mathrm{AC}}(C_j),\;\; Q_{t,j}=0 \quad (\forall j\in\mathcal{A}\setminus\mathcal{F}_{\mathrm{ctrl}}), \label{eq:qp_exempt}\\
+  & |Q_{t,j}| \le 0.44 S_j^{\mathrm{inv}},\quad P_{t,j}^{\mathrm{PV}} \pm k_1 Q_{t,j} \le S_j^{\mathrm{inv}}, \nonumber\\
+  & \qquad P_{t,j}^{\mathrm{PV}} \pm k_2 Q_{t,j} \le b_2 S_j^{\mathrm{inv}} \quad (\forall t\in\mathcal{T}_{\mathrm{day}},\, j\in\mathcal{F}_{\mathrm{ctrl}}), \label{eq:qp_inv}\\
+  & \sum_{t=1}^T w_t P_{t,j}^{\mathrm{PV}} \ge 0.95\sum_{t=1}^T w_t \bar{P}_{t,j}^{\mathrm{AC}}(C_j) \quad (\forall j\in\mathcal{F}_{\mathrm{ctrl}}), \label{eq:qp_curt}\\
+  & 0 \le E_j \le 2C_j,\;\; P_j^B = E_j/2, \nonumber\\
+  & \qquad 0 \le P_{t,j}^{\mathrm{ch}} \le \min(P_j^B, P_{t,j}^{\mathrm{PV}}),\;\; 0 \le P_{t,j}^{\mathrm{dis}} \le P_j^B, \label{eq:qp_bess}\\
+  & \mathrm{SoC}_{t,j} = \mathrm{SoC}_{t-1,j} + \eta P_{t,j}^{\mathrm{ch}} - \eta^{-1} P_{t,j}^{\mathrm{dis}},\;\; \mathrm{SoC}_{t,j} \in [0.10, 0.90] E_j, \label{eq:qp_soc}\\
+  & P_{t,j}^{\mathrm{in}} - P_{t,j}^{\mathrm{out}} = P_{t,j}^{\mathrm{load}} + P_{t,j}^{\mathrm{ch}} - P_{t,j}^{\mathrm{PV}} - P_{t,j}^{\mathrm{dis}}, \nonumber\\
+  & \qquad 0 \le P_{t,j}^{\mathrm{out}} \le P_{t,j}^{\mathrm{PV}} + P_{t,j}^{\mathrm{dis}},\;\; P_{t,j}^{\mathrm{in}} \ge 0, \label{eq:qp_net}\\
+  & \mathbf{P}_t^{\mathrm{br}}\mathbf{M}^\top = -\mathbf{p}_t^{\mathrm{net}},\;\; \mathbf{Q}_t^{\mathrm{br}}\mathbf{M}^\top = -\mathbf{q}_t^{\mathrm{net}}, \nonumber\\
+  & \qquad \mathbf{v}_t\mathbf{M} = v_{0,t}\mathbf{e}_{\mathrm{root}}^\top - 2(\mathbf{r}\odot\mathbf{P}_t^{\mathrm{br}} + \mathbf{x}\odot\mathbf{Q}_t^{\mathrm{br}}), \label{eq:qp_ldf}\\
+  & (U_{\min} + \beta_{\mathrm{lo}})^2 \le v_{t,i} \le (U_{\max} - \beta_{\mathrm{hi}})^2 \quad (\forall t,\, i\in\mathcal{N}), \label{eq:qp_vlim}\\
+  & |P_{t,e}^{\mathrm{br}}|, |Q_{t,e}^{\mathrm{br}}| \le 0.98\bar{S}_e,\;\; \tfrac{|P_{t,e}^{\mathrm{br}} \pm Q_{t,e}^{\mathrm{br}}|}{\sqrt{2}} \le 0.98\cos(\tfrac{\pi}{8})\bar{S}_e, \nonumber\\
+  & \qquad \sum_{j\in\mathcal{N}} p_{t,j}^{\mathrm{net}} \le 0.97\gamma_{\mathrm{rev}} S_{\mathrm{sub}}^{\max}. \label{eq:qp_th}
+\end{align}
+Here $S_j^{\mathrm{inv}}=C_j/\rho_{\mathrm{dc}}$ ($\rho_{\mathrm{dc}}=1.20$), $\eta=0.95$, daily SoC resets to $0.25E_j$ at midnight, $Q_{t,j}=0$ at night, and \eqref{eq:qp_inv} inscribes the inverter circle $P^2+Q^2\le (S_j^{\mathrm{inv}})^2$ via exact chord slopes at $|Q|/S\in\{0,0.22,0.44\}$ (constants in Supplement~S1.3). Because every constraint \eqref{eq:qp_pv}--\eqref{eq:qp_th} is linear and only the quadratic $I^2R$ loss term in \eqref{eq:qp_obj} is nonlinear, the planning problem is a strictly convex QP (not an SOCP/QCQP), solved via Clarabel (\texttt{tol\_feas=1e-6}). Voltage buffers $\beta_{\mathrm{lo}}=4.5~\mathrm{mp.u.}$, $\beta_{\mathrm{hi}}=4.0~\mathrm{mp.u.}$ ($12.66$~kV) and $\beta_{\mathrm{lo}}=\beta_{\mathrm{hi}}=2.5~\mathrm{mp.u.}$ ($20$~kV) ensure that every feasible solution passes exact nonlinear AC-PF verification to $\le 0.1~\mathrm{mp.u.}$ ($10^{-4}$~p.u.) and $\le 100.5\%$ loading. Across all solved deterministic and Monte Carlo plans, exact continuous complementarity holds without binaries: $\max_{t,j}\min(P_{t,j}^{\mathrm{ch}}, P_{t,j}^{\mathrm{dis}}) < 10^{-6}$~MW and $\max_{t,j}\min(P_{t,j}^{\mathrm{in}}, P_{t,j}^{\mathrm{out}}) < 10^{-6}$~MW (zero artificial battery energy burning). Following MV interconnection codes for site expansions, \eqref{eq:qp_inv} covers the point-of-common-coupling (PCC) plant controller $S_j^{\mathrm{inv}}=C_j/\rho_{\mathrm{dc}}$; Supplement Table~S7 verifies that restricting control strictly to incremental new capacity (\texttt{New-PV-Only}) preserves $100\%$ hosting feasibility and every zonal ranking.
 
-\subsection{Three-Tier Baselines, Setpoint Sensitivity, and OLTC Stacking}
-Table~\ref{tab:baselines} and Fig.~\ref{fig:baselines} compare all 12 three-tier strategies at $U_0=1.02$~p.u.\ and 1.30~CNY/Wh BESS capex. Three critical findings emerge:
+\subsection{Three-Tier Benchmarks, Dual/EUR Valuation, and Investor Variational GNE}
+\label{sec:vgne}
+
+Fourteen strategies spanning hardware reinforcement and all three operational tiers are benchmarked identically: Tier~0 unassisted \texttt{Rigid} and 2-step substation \texttt{OLTC-2step}; targeted minimum-cost \texttt{Reconductoring-MinCost} (optimizing $k\in\{0,\dots,12\}$ highest-leverage segments; Supplement~S2); Tier~1 zero-telemetry \texttt{Fixed-PF95}, \texttt{VoltWatt-Only}, autonomous IEEE~1547-2018 \texttt{Local-VV}, \texttt{Local-VV+VW}, zonal zero-telemetry \texttt{RSC-T0+T1} ($\mathcal{G}$ at unity PF, $\mathcal{M}$ under \texttt{Local-VV+VW}), and \texttt{OLTC+Local-VV}; and Tier~2 telemetered \texttt{Zonal-Ctrl} (no BESS), \texttt{Opt-Zonal} (RSC $\mathcal{M}$ DOE+BESS), \texttt{RSC-T1Floor+DOE} (zero-telemetry IEEE~1547 deadband floor on $\mathcal{G}$ plus Tier-2 DOE+BESS on $\mathcal{M}$), \texttt{OLTC+RSC-Zonal}, \texttt{Opt-All}, plus $40\%$ storage mandates \texttt{Mand-Uniform} and \texttt{Mand-Zonal}.
+
+All 25-year discounted cash flows (DCF) separate Investor incremental $\Delta\mathrm{NPV}$ (after PV degradation $0.5\%$/yr, BESS capex/replacement/wear) from DSO incremental $\Delta\mathrm{NPV}$ (exact AC $I^2R$ loss savings at $0.55$~CNY/kWh minus per-site RTU/SCADA telemetry PV of $56.96$~kCNY/site from $25$~kCNY capex $+$ $2.5$~kCNY/yr O\&M \cite{nrel_dgicdb}, minus reconductoring or credits), summing to Combined $\Delta\mathrm{NPV}$. To separate true system value from retail cross-subsidies, every experiment is evaluated under two co-primary tariffs: \emph{Wholesale-Only} ($0.25$ midday / $0.30$ valley / $0.42$ flat / $0.68$~CNY/kWh peak, zero retail bill transfer) and \emph{Uniform Retail TOU} ($2.7:1$ spread, $0.38$ valley / $0.68$ flat / $1.02$~CNY/kWh peak, $0.25$~CNY/kWh export), at both High Capex ($1.30$~CNY/Wh) and Low Capex ($0.80$~CNY/Wh). Uniform CNY parameters are applied across all three feeders intentionally to isolate topological stiffness; Supplement Table~S8 adds a native German EUR evaluation on Oberrhein-108 confirming identical economic regimes.
+
+To test regulatory policies under self-interested private investment rather than a benevolent social planner, this study formulates the \emph{Investor Variational Generalized Nash Equilibrium} (\texttt{VGNE-*}). Each applicant $j\in\mathcal{A}$ minimizes its private annualized cost $f_j(\mathbf{x}_j)$ (terms 1--4 of \eqref{eq:qp_obj} for site $j$, with zero weight on DSO feeder losses) subject to local constraints $\mathbf{x}_j\in\mathcal{X}_j$ and shared linear grid limits $\sum_{j\in\mathcal{A}}\mathbf{A}_j\mathbf{x}_j\le\mathbf{b}$ (\eqref{eq:qp_ldf}--\eqref{eq:qp_th}). As proved in Supplement~S1.4 via Theorem~4.8 of Facchinei and Kanzow \cite{facchinei2010gnep}, a strategy profile $\mathbf{x}^{\mathrm{VGNE}}$ satisfies the Variational GNE KKT conditions with common congestion shadow-price vector $\boldsymbol{\lambda}\ge\mathbf{0}$:
+\begin{align}
+  & \nabla_{\mathbf{x}_j} f_j(\mathbf{x}_j^{\mathrm{VGNE}}) + \mathbf{A}_j^\top \boldsymbol{\lambda} + \mathbf{N}_{\mathcal{X}_j}(\mathbf{x}_j^{\mathrm{VGNE}}) \ni \mathbf{0} \quad (\forall j\in\mathcal{A}), \nonumber\\
+  & \mathbf{0} \le \boldsymbol{\lambda} \perp \Big(\mathbf{b} - \sum_{j\in\mathcal{A}}\mathbf{A}_j\mathbf{x}_j^{\mathrm{VGNE}}\Big) \ge \mathbf{0},
+  \label{eq:vgne_kkt}
+\end{align}
+if and only if $\mathbf{x}^{\mathrm{VGNE}}$ solves \eqref{eq:qp_obj} with $\theta_{\mathrm{loss}}=0$. Thus \texttt{VGNE-*} represents normalized uniform shadow-price congestion rationing (implementable through non-discriminatory DSO operating envelopes or locational congestion fees), distinct from arbitrary uncoordinated non-cooperative Nash equilibria lacking reactive/export price signals.
+
+\subsection{Closed-Loop Operational Control Laws}
+\label{sec:control_laws}
+
+Two operational validations audit whether planning advantages survive real-world uncertainty without future foresight:
 \begin{enumerate}
-  \item \textbf{Tier~1 Local Droop vs.\ Tier~2 Telemetry under Wholesale-Only:} On resistive IEEE-33, telemetered \textsf{Opt-Zonal} (4.84~M) outperforms zero-telemetry \textsf{Local-VV} (4.17~M, break-even $c_{\mathrm{tel}}^*=51.8$~kCNY/site), \textsf{Local-VV+VW} (4.51~M, $c_{\mathrm{tel}}^*=37.9$~kCNY/site), \textsf{OLTC-2step} (4.78~M), and \textsf{Opt-All} (4.74~M). However, on IEEE-69 Wholesale, \textsf{Opt-Zonal} (3.64~M) ties \textsf{Local-VV} (3.63~M, $c_{\mathrm{tel}}^*=25.3$~kCNY/site) and trails \textsf{Local-VV+VW} (3.74~M, $c_{\mathrm{tel}}^*=21.1$~kCNY/site) and \textsf{OLTC+Local-VV} (4.31~M). On stiffer 20~kV Oberrhein-108 Wholesale, zero-telemetry \textsf{Local-VV} (30.06~M) and \textsf{OLTC-2step} (30.34~M) already host 100\% of the 19.97~MW queue and outperform telemetered \textsf{Opt-Zonal} (29.48~M, $c_{\mathrm{tel}}^*=6.9$~kCNY/site) by +0.58 to +0.86~M~CNY. Under Uniform Retail TOU, by contrast, BESS arbitrage raises \textsf{Opt-Zonal} above \textsf{Local-VV} and \textsf{Local-VV+VW} on all three feeders ($c_{\mathrm{tel}}^*=46.7$--$80.0$~kCNY/site).
-  \item \textbf{Stacking OLTC with RSC Zoning:} Combining diurnal OLTC scheduling with re-evaluated RSC zoning (\textsf{OLTC+RSC-Zonal}) achieves the highest Combined $\Delta$NPV across all strategies on IEEE-33 Wholesale (5.25~M, beating \textsf{OLTC+Local-VV} by +0.48~M and unlocking all 4.35~MW vs.\ OLTC-2step's 3.51~MW reverse-power cap) and across all three feeders under Uniform Retail TOU (9.72~M, 7.14~M, and 73.03~M).
-  \item \textbf{Hardware Reconductoring and $U_0$ Sensitivity:} Targeted top-$k$ bottleneck reconductoring (\textsf{Reconductoring-MinCost}, 450--650~kCNY/km) selects $k=0$ segments on all three feeders at 1.30~CNY/Wh because conductor upgrade capex exceeds incremental hosting value relative to unassisted \textsf{Rigid} hosting. Across substation setpoints $U_0\in[1.00,1.03]$~p.u., lowering $U_0$ to 1.00--1.01~p.u.\ renders unassisted \textsf{Rigid}, \textsf{Fixed-PF95}, and \textsf{Local-VV} evening-undervoltage infeasible ($<0.9300$~p.u.) on IEEE-33 and IEEE-69, whereas \textsf{Opt-Zonal} (using minimal managed BESS evening discharge, $U_{\min}=0.9337$~p.u.) and \textsf{OLTC+RSC-Zonal} ($U_{\min}=0.9521$~p.u.) remain strictly AC-feasible across all four setpoints.
+  \item \emph{Unclamped Forecast-DOE and Hybrid Override ($N=1{,}000$ AR(1) trajectories):} Given 1-hour-ahead AR(1) forecasts ($\sigma_{\mathrm{PV}}=12\%$, $\sigma_{\mathrm{load}}=6\%$, tested under Gaussian, Student-$t(4)$, and $\rho=-0.30$ PV--load correlation), centralized \texttt{Fcst-DOE} iteratively dispatches sensitivity-weighted reactive absorption ($X_{b^*m}$), incremental PV-coupled BESS charging ($R_{b^*m}$), and completely \emph{unclamped} ($0$--$100\%$) export ceilings to hold forecast peak voltage below $U_{\max}-m_{\mathrm{DOE}}$. In \texttt{Hybrid} mode, managed inverters layer a conservative minimum-envelope IEEE~1547-2018 Volt--Var ($[1.040,1.060]$~p.u.) and Volt--Watt ($[1.060,1.070]$~p.u.) backstop under reactive-priority apparent-power circle clamping:
+  \begin{align}
+    Q_j^{\mathrm{tgt}}(U_j) &= \min\big(Q_j^{\mathrm{DOE}},\, Q_j^{\mathrm{VV}}(U_j)\big),\quad P_j^{\mathrm{circ}} = \sqrt{(S_j^{\mathrm{inv}})^2 - Q_j^2}, \nonumber\\
+    P_j^{\mathrm{tgt}}(U_j) &= \min\big(P_j^{\mathrm{DOE}},\, P_j^{\mathrm{circ}},\, \max(P_j^{\mathrm{ch}}, (1-f_{\mathrm{VW}}(U_j))P_j^{\mathrm{circ}})\big),
+    \label{eq:hybrid_law}
+  \end{align}
+  iterated via damped fixed-point updates ($\alpha=0.12$) so centralized DOE and autonomous local droop never fight or hunt (full derivation in Supplement~S1.5).
+  \item \emph{Chronological 5-Year ERA5 Validation (2019--2023, 43,824~h/site):} Continuous-SoC BESS dispatch uses a strictly causal 24-hour Forecast-MPC driven solely by deterministic TOU windows and noisy causal day-ahead solar forecasts ($\sigma=12\%$, strictly honoring $0\le P_{h,j}^{\mathrm{ch}}\le P_{h,j}^{\mathrm{avail}}$). Tier-2 SCADA strategies additionally execute strictly causal daytime Volt--Var Optimization minimizing quadratic reactive branch losses $(\mathbf{q}_{\mathcal{M}}-\mathbf{q}_h^{\mathrm{load}})^\top\mathbf{R}(\mathbf{q}_{\mathcal{M}}-\mathbf{q}_h^{\mathrm{load}})$ via the closed-form law
+  \begin{equation}
+    \mathbf{q}_{h,\mathcal{M}}^{\mathrm{vvo}} = \mathrm{clip}\!\Big(\mathbf{R}_{\mathcal{M}\mathcal{M}}^{-1}\mathbf{R}_{\mathcal{M},:}\mathbf{q}_h^{\mathrm{load}},\; \mathbf{0},\; \mathbf{q}_{h,\mathcal{M}}^{\mathrm{free}}\Big)\cdot\gamma_h^{\mathrm{head}},
+    \label{eq:vvo}
+  \end{equation}
+  where $\mathbf{q}_{h,\mathcal{M}}^{\mathrm{free}}=\min(0.44\mathbf{S}_{\mathcal{M}}^{\mathrm{inv}},\sqrt{(\mathbf{S}_{\mathcal{M}}^{\mathrm{inv}})^2-(\mathbf{P}_{h,\mathcal{M}}^{\mathrm{avail}})^2})$ ensures zero active curtailment during VVO and $\gamma_h^{\mathrm{head}}$ smoothly tapers reactive support to zero ahead of overvoltage DOE activation.
+\end{enumerate}
+
+% ============================================================================
+\section{Numerical Results and Multi-Layer Validation}
+\label{sec:results}
+
+\subsection{Ex-Ante RSC Zoning, 90-Cell Ablation, Exact Oracle, and Reconfiguration}
+\label{sec:res_zoning}
+\label{sec:reconfig}
+
+Across all three benchmark feeders, multi-hour ex-ante RSC zoning ($\Delta U_m=10~\mathrm{mp.u.}$, $\Delta U_c^{\max}=4~\mathrm{mp.u.}$, $|\mathcal{T}_{\mathrm{crit}}|=5$) completes in $3.3$--$11.8$~ms---roughly $1{,}500$--$2{,}200\times$ faster than solving a single 120-hour convex QP ($4.8$--$22.1$~s, Table~\ref{tab:feeders}). It fast-tracks $2/13$ stiff upstream applicants on IEEE-33 (peeling 8 coupling buses to cap $\mathcal{G}\to\mathcal{M}$ coupling at $1.79~\mathrm{mp.u.}$), $2/14$ on IEEE-69 ($0.97~\mathrm{mp.u.}$), and $5/24$ on Oberrhein-108 ($2.90~\mathrm{mp.u.}$, while catching 1 thermally binding branch at $\tau_{\mathrm{th}}=0.85$). Across the complete 90-cell parameter ablation ($\Delta U_m\in\{5,10,15\}~\mathrm{mp.u.}$, $\Delta U_c^{\max}\in\{2,4,6,8,\infty\}~\mathrm{mp.u.}$, 3 feeders, 2 tariffs; Supplement Table~S2), Proposition~1's pure closed-form Step-2 projection achieves $90/90$ ($100\%$) strict feasibility without solving an auxiliary QP.
+
+Exhaustive enumeration of all 174 root-connected candidate partitions on IEEE-33 (Fig.~\ref{fig:mc_oracle}b; Supplement Table~S3) provides a direct optimality benchmark: \texttt{RSC-4 mp.u.} is the \emph{only} heuristic achieving positive post-telemetry NetGain versus \texttt{Opt-All} under both tariffs---ranking 35/174 on Wholesale ($6.397$ vs.\ Oracle $6.541$~M~CNY, $+0.092$~M NetGain) and 12/174 on Retail ($12.995$ vs.\ Oracle $13.041$~M~CNY, $+0.015$~M NetGain). By contrast, omitting coupling peeling causes \texttt{Uprosp-Thresh}, \texttt{RSC-NoPeel}, and \texttt{Modularity-Uprosp} to collapse to Rank~134/174 ($-0.393$~M Wholesale) and Rank~128/174 ($-0.745$~M Retail), proving that coupling peeling recovers $+0.485$~M (W) to $+0.760$~M (R) on this feeder, while non-contiguous \texttt{kMeans} and \texttt{Spectral} clustering lose $-0.34$ to $-0.66$~M.
+
+Under N-0 feasible tie-switch reconfigurations on Oberrhein-108 (Supplement Table~S4), tight coupling peeling ($\Delta U_c^{\max}=4~\mathrm{mp.u.}$) renders the exempt zone $100\%$ topology-invariant across both \texttt{Reconfig-1} and \texttt{Reconfig-2} (Jaccard $=1.000$, $0$ changed buses). Relaxing the cap to $8~\mathrm{mp.u.}$ exposes 28 boundary buses to reclassification under \texttt{Reconfig-2} (Jaccard $=0.654$), causing static regret to jump $2.4\times$ ($0.105\to 0.252$~M~CNY Wholesale) unless zoning is re-executed.
+
+\subsection{Three-Tier Interconnection Baselines Across Substation Setpoints}
+\label{sec:res_baselines}
+
+Table~\ref{tab:baselines} and Fig.~\ref{fig:baselines} compare all 14 alternatives at $U_0=1.02$~p.u.\ ($1.30$~CNY/Wh), revealing sharp, physically grounded tier boundaries:
+\begin{enumerate}
+  \item \emph{Resistive $12.66$~kV feeders (IEEE-33 and IEEE-69):} \texttt{Rigid} access strands $25$--$34\%$ of pending PV, while \texttt{Reconductoring-MinCost} shows that copper upgrades ($450$~kCNY/km) reduce Combined $\Delta\mathrm{NPV}$ at every $k\in\{1,\dots,12\}$ (losing $2.62$--$8.30$~M~CNY at $k=12$, hence $k^*=0$; Supplement Table~S7). Zero-telemetry \texttt{Local-VV+VW} and \texttt{RSC-T0+T1} unlock $100\%$ PV hosting ($4.35$ and $3.65$~MW), lifting Combined $\Delta\mathrm{NPV}$ by $+0.83$ to $+1.08$~M (W) over \texttt{Rigid}, while Tier-2 \texttt{Opt-Zonal} gains a further $+0.44$ to $+0.87$~M (W) and $+1.16$ to $+1.74$~M (R) via coordinated reactive loss minimization and managed-zone storage, beating \texttt{Opt-All} by $+0.09$--$0.11$~M (W) and $+0.015$--$0.102$~M (R).
+  \item \emph{Stiff $20$~kV underground cable feeder (Oberrhein-108):} Because cable reactance is low and 19 RTUs cost $1.08$~M~CNY in present value, zero-telemetry \texttt{RSC-T0+T1} (exempting 5/24 stiff sites at unity PF and applying \texttt{Local-VV+VW} to $\mathcal{M}$) matches universal \texttt{Local-VV+VW} ($28.30$~M~W / $79.92$~M~R) while outperforming Tier-2 \texttt{Opt-Zonal} by $+0.49$~M (W) and $+0.17$~M (R) at $1.30$~CNY/Wh.
+  \item \emph{Zero-cost Tier-1 safety floor (\texttt{RSC-T1Floor+DOE}):} Equipping exempt sites $\mathcal{G}$ with autonomous IEEE~1547-2018 droop firmware matches \texttt{Opt-Zonal} within $0.001$~M~CNY across all six feeder--tariff cases because stiff upstream buses remain naturally below the $1.040$/$1.025$~p.u.\ deadband under normal conditions while retaining automatic overvoltage protection.
+  \item \emph{Substation setpoint sensitivity ($U_0\in[1.00,1.03]$~p.u.):} At $U_0=1.00$~p.u., standard IEEE-33 and IEEE-69 suffer pre-existing brownfield evening undervoltage ($<0.93$~p.u.\ without PV), rendering \texttt{Rigid} and local droop infeasible without substation tap boost; hence \texttt{OLTC} ($U_0^{\mathrm{night}}\ge 1.02$~p.u.) is the physically appropriate baseline rather than forcing applicant batteries to subsidize legacy load drop. Across all feasible setpoints $U_0\in[1.01,1.03]$~p.u., \texttt{Opt-Zonal} maintains its advantage over \texttt{Local-VV+VW} on both $12.66$~kV feeders, while \texttt{OLTC+RSC-Zonal} achieves the highest Wholesale $\Delta\mathrm{NPV}$ on IEEE-33 ($6.51$~M).
 \end{enumerate}
 
 \input{../tables/tab3_baselines.tex}
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.94\textwidth]{../figures/fig2_baselines_u0.pdf}
-\caption{Three-tier Combined $\Delta$NPV comparison across all three feeders at $U_0=1.02$~p.u.\ and 1.30~CNY/Wh BESS capex under co-primary Wholesale-Only (top row) and Uniform Retail TOU (bottom row) valuations.}
+\includegraphics[width=\textwidth]{../figures/fig2_baselines_u0.pdf}
+\caption{Combined 25-year incremental $\Delta\mathrm{NPV}$ across interconnection tiers at $U_0=1.02$~p.u.\ ($1.30$~CNY/Wh) under Wholesale-Only (top) and Uniform Retail TOU (bottom) valuations.}
 \label{fig:baselines}
 \end{figure*}
 
-\subsection{Dual-Valuation Policy Comparison and Investor Equilibrium}
-Table~\ref{tab:policy_dual} compares storage-mandate and optimal-eligibility policies at 1.30 and 0.80~CNY/Wh under both co-primary valuations. At 1.30~CNY/Wh Wholesale, \textsf{Opt-Zonal} deploys almost zero BESS (0.00--0.19~MWh), outperforming uniform 40\% storage mandates (\textsf{Mand-Uniform}) by +0.68~M (IEEE-33), +0.60~M (IEEE-69), and +4.72~M (Oberrhein-108), and beating \textsf{Opt-All} on every feeder (+0.10 to +0.39~M; break-even $c_{\mathrm{tel}}^*=0.9$--$7.8$~kCNY/site). Under 1.30~CNY/Wh Retail TOU, \textsf{Opt-Zonal} voluntarily deploys 2.91--7.08~MWh of arbitrage storage inside $\mathcal{M}$, beating \textsf{Mand-Uniform} by +0.51~M, +0.63~M, and +2.10~M, and beating \textsf{Opt-All} on IEEE-33 (+0.06~M) and IEEE-69 (+0.12~M) while matching \textsf{Opt-All} within 0.02~M on Oberrhein-108 ($c_{\mathrm{tel}}^*=25.9$~kCNY/site). When BESS capex drops to 0.80~CNY/Wh, a sharp valuation divergence appears: under Wholesale-Only, \textsf{Opt-Zonal} \textit{still} outperforms \textsf{Opt-All} on all three feeders ($c_{\mathrm{tel}}^*=-1.7$ to $24.3$~kCNY/site) and beats \textsf{Local-VV+VW} everywhere ($c_{\mathrm{tel}}^*=65.7$--$103.8$~kCNY/site); under Uniform Retail TOU, cheap 0.80~CNY/Wh BESS becomes privately profitable even in stiff Green zones, flipping the advantage to \textsf{Opt-All} ($c_{\mathrm{tel}}^*=34.8$--$228.6$~kCNY/site; complete 3-tier break-evens in Supplement Table~S6). Across all 12 feeder--tariff--capex pairs in Table~\ref{tab:policy_dual}, Proposition~\ref{prop:primal} certifies 12/12 exact upper bounds with 100\% closed-form feasibility (within 0.1--5.0\% of exact regret on high-BESS cases, where naive dual proxies underestimate by $135\times$--$3{,}108\times$).
+\subsection{Dual-Valuation Policy, Capex Phase Transition, EUR Sensitivity, and Variational GNE}
+\label{sec:res_policy}
+
+Table~\ref{tab:policy_dual} and Fig.~\ref{fig:policy} dissect stakeholder impacts at $1.30$ and $0.80$~CNY/Wh. At $1.30$~CNY/Wh, uniform $40\%$ storage mandates (\texttt{Mand-Uniform}) destroy up to $5.07$~M~CNY relative to \texttt{Opt-Zonal} on Oberrhein-108 Wholesale ($22.74$ vs.\ $27.81$~M); exempting $\mathcal{G}$ via \texttt{Mand-Zonal} immediately recovers $+0.23$ to $+1.42$~M (W) and $+0.05$ to $+0.69$~M (R) by eliminating deadweight batteries on stiff upstream buses. Break-even telemetry capex $c_{\mathrm{tel}}^*$ for \texttt{Opt-Zonal} versus \texttt{Opt-All} is only $1.5$--$4.8$~kCNY/site (W) and $2.5$--$21.7$~kCNY/site (R) at $1.30$~CNY/Wh---well below the $25$~kCNY/site RTU cost (Supplement Table~S5). Conversely, $c_{\mathrm{tel}}^*$ for upgrading from \texttt{Local-VV+VW} to \texttt{Opt-Zonal} exceeds $41.1$--$94.6$~kCNY/site on resistive $12.66$~kV feeders (justifying Tier~2) but falls to $13.7$--$21.2$~kCNY/site on stiff Oberrhein-108 (favoring zero-telemetry \texttt{RSC-T0+T1} at $1.30$~CNY/Wh).
+
+Fig.~\ref{fig:capex_pareto}a maps the tariff-dependent BESS capex phase transition on IEEE-33: \texttt{Opt-Zonal} beats \texttt{Opt-All} whenever storage capex exceeds ${\sim}0.78$~CNY/Wh (Wholesale), ${\sim}1.08$~CNY/Wh (Compressed $2.0:1$ Retail), and ${\sim}1.29$~CNY/Wh (Uniform $2.7:1$ Retail). Below those thresholds, merchant TOU/wholesale arbitrage becomes independently profitable even on stiff exempt sites, shifting optimal deployment toward all-site storage (at $0.80$~CNY/Wh Retail, \texttt{Opt-All} surpasses \texttt{Opt-Zonal} on all three feeders, while \texttt{Opt-Zonal} beats \texttt{Local-VV+VW} by $+4.49$ to $+6.31$~M). One-factor-at-a-time (OFAT) sweeps on IEEE-33 confirm that \texttt{Opt-Zonal} preserves its Wholesale advantage across discount rates ($4$--$8\%$), PV capex ($2{,}500$--$4{,}000$~CNY/kW), loss costs ($0.35$--$0.75$~CNY/kWh), and export prices ($0.15$--$0.35$~CNY/kWh), switching to \texttt{Local-VV+VW} only if telemetry capex exceeds $60$--$95$~kCNY/site. Native German EUR tests on Oberrhein-108 (Supplement Table~S8) replicate the exact same regime split: \texttt{RSC-T0+T1} wins under German Wholesale at $0.30$~EUR/Wh ($2.23$~M~EUR vs.\ $2.21$~M~EUR \texttt{Opt-Zonal} and $1.12$~M~EUR \texttt{Mand-Uniform}), whereas German Commercial Retail triggers massive self-consumption storage (\texttt{Opt-Zonal} $+3.86$~M~EUR over \texttt{Local-VV+VW}).
+
+Table~\ref{tab:vgne_eq} and Fig.~\ref{fig:policy}c--d contrast the Investor Variational GNE (\texttt{VGNE-*}) against the Social Planner. Because self-interested investors assign zero weight to DSO $I^2R$ losses, \texttt{VGNE-NoMand} inflicts $0.63$--$1.47$~M~CNY of incremental feeder loss costs relative to \texttt{Social-Opt-Zonal}. Imposing $40\%$ storage floors (\texttt{VGNE-MandU}/\texttt{MandZ}) degrades Combined $\Delta\mathrm{NPV}$ in all six feeder--tariff regimes and drives investors to abandon up to $4.05$~MW of PV on Oberrhein-108 Retail, whereas targeted managed-zone capacity credits (\texttt{VGNE-Credit150}/\texttt{300}) stimulate storage selectively inside $\mathcal{M}$ without distorting $\mathcal{G}$ or stranding PV capacity.
 
 \input{../tables/tab4_policy_dual.tex}
-
-Table~\ref{tab:investor_eq} and Fig.~\ref{fig:policy_eq} expose the structural externality between self-interested investors and the DSO. When investors maximize strictly private NPV (\textsf{Inv-NoMand}), they connect the full pending PV queue and exhaust free reactive absorption ($Q=-0.44S^{\mathrm{inv}}$) rather than curtailing or sizing loss-mitigating BESS. This increases private investor NPV modestly (+0.001 to +0.37~M~CNY vs.\ \textsf{Social-Opt-Zonal}), but inflicts 0.39--1.89~M~CNY of incremental DSO $I^2R$ line losses, depressing Combined $\Delta$NPV by $-1.17$~M (IEEE-33 Wholesale) and $-1.52$~M (IEEE-33 Retail). Crucially, imposing blunt 40\% minimum storage floors (\textsf{Inv-MandU}, \textsf{Inv-MandZ}) fails to correct this externality: mandates strictly reduce \textit{both} private Investor NPV and Combined $\Delta$NPV relative to \textsf{Inv-NoMand} on every single feeder and tariff (even driving investors on Oberrhein-108 Retail to cancel 3.0--4.1~MW of clean PV). By contrast, zonal grid-value storage credits (\textsf{Inv-Credit150}) lift both Investor and Combined NPV above \textsf{Inv-NoMand} on IEEE-33 without forcing uneconomic batteries onto stiff upstream buses, though closing the remaining gap to the social planner requires loss-reflective reactive or export pricing.
-
-\input{../tables/tab4b_investor_eq.tex}
+\input{../tables/tab4b_vgne.tex}
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.94\textwidth]{../figures/fig3_dual_policy_and_equilibrium.pdf}
-\caption{IEEE-33 stakeholder breakdown at 1.30~CNY/Wh under (a)~Wholesale-Only and (b)~Uniform Retail TOU, alongside self-interested Investor Best-Response Equilibria versus the Social Planner under (c)~Wholesale-Only and (d)~Uniform Retail TOU.}
-\label{fig:policy_eq}
+\includegraphics[width=\textwidth]{../figures/fig3_dual_policy_and_equilibrium.pdf}
+\caption{Stakeholder $\Delta\mathrm{NPV}$ decomposition on IEEE-33 ($1.30$~CNY/Wh): (a--b) Social Planner policy comparison under Wholesale and Retail TOU; (c--d) Investor Variational GNE (\texttt{VGNE-*}) under uniform shadow-price congestion rationing versus Social Planner.}
+\label{fig:policy}
 \end{figure*}
 
-\subsection{Queue-Aware Monte Carlo Benchmark and Literature Comparators}
-Table~\ref{tab:montecarlo} and Fig.~\ref{fig:mc_oracle} report the 300-draw randomized brownfield and pending-queue Monte Carlo benchmark under Wholesale-Only valuation (100 draws/feeder across uniform, trunk-biased, and lateral-biased spatial queues; 98 IEEE-33, 95 IEEE-69, and 100 Oberrhein-108 draws have feasible \textsf{Opt-All} base plans; generator details in Supplement Section~S3). Every comparator except \textsf{Ubase-Blind} receives the exact same prospective voltage vector $U^{\mathrm{prosp}}$ and threshold $U_{\max}-10$~mV.
+\subsection{450-Draw Randomized Queue Monte Carlo Audit and Tail-Risk Insurance}
+\label{sec:res_mc}
+
+Table~\ref{tab:montecarlo} and Fig.~\ref{fig:mc_oracle}a,c evaluate eight zoning methods across 300 randomized Wholesale-Only draws (100/feeder rotating uniformly across uniform, trunk-biased, and tail-biased pending queues with randomized brownfield multipliers), complemented by a paired 150-draw Uniform Retail TOU benchmark (50/feeder; Supplement Table~S6). Every queue-aware method achieves $100\%$ feasibility across all $300/300$ Wholesale and $150/150$ Retail draws ($450/450$ total; only queue-blind \texttt{Ubase-Blind} drops to $99/100$ on IEEE-33 Wholesale), eliminating any ambiguity over denominator shrinkage.
+
+Directly comparing post-telemetry NetGain (after $25$~kCNY/site RTU capex $+$ $10\%$/yr O\&M) reveals why coupling peeling operates as \emph{tail-risk insurance} governed by feeder electrical stiffness:
+\begin{enumerate}
+  \item \emph{Resistive $12.66$~kV feeders (IEEE-33 and IEEE-69):} Without peeling, \texttt{Uprosp-Thresh}, \texttt{RSC-NoPeel}, and \texttt{Modularity} exempt $55$--$74\%$ of sites, allowing upstream-heavy queue draws to choke downstream voltage headroom. On IEEE-33 Wholesale, \texttt{RSC-4 mp.u.} beats \texttt{Uprosp-Thresh} on both median NetGain ($+0.111$ vs.\ $-0.008$~M~CNY) and worst-5\% tail risk ($\mathrm{P}_5=0.000$ vs.\ $-0.391$~M; $\mathrm{CVaR}_5=-0.199$ vs.\ $-0.991$~M, a $5.0\times$ reduction). On IEEE-69 Wholesale, \texttt{RSC-4 mp.u.} similarly cuts $\mathrm{CVaR}_5$ loss by $5.1\times$ ($-0.136$ vs.\ $-0.700$~M for \texttt{Uprosp-Thresh}/\texttt{Modularity}) while keeping a higher median ($+0.321$ vs.\ $+0.319$~M). Paired Retail MC confirms the exact same pattern ($3.3\times$ $\mathrm{CVaR}_5$ cut on IEEE-33, $-0.211$ vs.\ $-0.703$~M; $2.1\times$ on IEEE-69, $-0.422$ vs.\ $-0.903$~M).
+  \item \emph{Stiff $20$~kV underground cables (Oberrhein-108):} Because low-impedance cables exhibit weak inter-zone voltage coupling, relaxed caps ($\Delta U_c^{\max}=8~\mathrm{mp.u.}$ or \texttt{No-Peel}) capture larger Wholesale telemetry savings ($+0.561$ to $+0.678$~M median vs.\ $+0.426$~M at $4~\mathrm{mp.u.}$) while keeping comparable Wholesale $\mathrm{CVaR}_5$ ($-0.313$ vs.\ $-0.345$~M); under Retail TOU, however, \texttt{RSC-4 mp.u.} still achieves the tightest contiguous $\mathrm{CVaR}_5$ ($-0.213$ vs.\ $-0.245$ to $-0.276$~M), while preserving $100\%$ reconfiguration invariance (Section~\ref{sec:reconfig}). Meanwhile, queue-blind \texttt{Ubase-Blind} collapses catastrophically on all three feeders ($\mathrm{CVaR}_5=-1.78$ to $-7.51$~M Wholesale; $-1.72$ to $-5.46$~M Retail). The multi-feeder Monte Carlo coupling-cap sweep ($\Delta U_c^{\max}\in\{2,4,6,8,12,\infty\}~\mathrm{mp.u.}$, Fig.~\ref{fig:capex_pareto}b) visualizes this exact trade-off, placing $4~\mathrm{mp.u.}$ at the knee of tail-risk protection on resistive feeders and $4$--$8~\mathrm{mp.u.}$ on stiff $20$~kV cables.
+  \item \emph{Proposition~1 closed-form feasibility, tightness, and AC--QP gap:} Across all $1{,}350$ randomized Wholesale and Retail RSC evaluations ($900$ W $+$ $450$ R, Fig.~\ref{fig:mc_oracle}c), Proposition~1's pure closed-form Step-2 projection succeeds without an auxiliary QP in $81.0\%$ of Wholesale draws and $86.0\%$ of Retail draws ($82.7\%$ overall), achieving remarkable median upper-bound tightness $\overline{\mathcal{R}}/\mathcal{R}^{\mathrm{QP}}$ of $1.11\times$ (IEEE-33 W), $1.03\times$ (IEEE-69 W), $1.00\times$ (Oberrhein-108 W), and $1.01$--$1.02\times$ across all three Retail feeders ($1.04\times$ pooled). Median LinDistFlow-vs-AC discrepancy $|\mathcal{R}^{\mathrm{AC}}-\mathcal{R}^{\mathrm{QP}}|$ for \texttt{RSC-4 mp.u.} stays only $0.002$--$0.003$~M on $12.66$~kV Wholesale ($0.071$~M on $20$~kV Wholesale; $0.030$--$0.085$~M Retail)---up to $17\times$ tighter than unpeeled or queue-blind partitions.
+\end{enumerate}
 
 \input{../tables/tab5_montecarlo.tex}
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{../figures/fig4_mc_oracle_prop1.pdf}
-\caption{(a)~300-run queue-aware Monte Carlo median NetGain vs.\ Opt-All (with IQR whiskers) across all eight zoning methods; (b)~exact exhaustive 174-state contiguous Oracle benchmark on IEEE-33 Wholesale; (c)~log-log audit of Proposition~1's primal-projection upper bound vs.\ naive first-order dual proxy across all 1,313 feasible MC RSC evaluations (0 violations).}
+\caption{Robustness and optimality audit: (a) 300-run Wholesale Monte Carlo post-telemetry worst-5\% tail NetGain ($\mathrm{CVaR}_5$, $\times$) to median ($\bullet$); (b) exhaustive 174-state contiguous Oracle on IEEE-33; (c) Proposition~1 closed-form Step-2 feasibility and upper-bound tightness versus realized QP regret $\mathcal{R}^{\mathrm{QP}}$.}
 \label{fig:mc_oracle}
 \end{figure*}
 
-Three structural insights distinguish RSC from graph-partitioning and threshold comparators:
-\begin{enumerate}
-  \item \textbf{Contiguity Guarantees:} \textsf{RSC-4mV} and \textsf{RSC-8mV} maintain 100\% root-connectedness across every draw on every feeder, whereas \textsf{Modularity} \cite{chai2018tpwrs} loses root-connectedness on 19\% of IEEE-33 draws and 39\% of IEEE-69 draws, and \textsf{Spectral} \cite{sanchezgarcia2014tpwrs} loses root-connectedness on 15\% of IEEE-33 draws and 37\% of Oberrhein-108 draws.
-  \item \textbf{Peeling Tail-Risk Protection:} Peeling activates on 52\% (IEEE-33), 58\% (IEEE-69), and 70\% (Oberrhein-108) of randomized draws under \textsf{RSC-4mV}. On IEEE-33, \textsf{RSC-4mV} reduces 95th-percentile inter-zone coupling by $5.5\times$ (from 20.64~mV in \textsf{RSC-NoPeel}/\textsf{Uprosp-Thresh} to 3.73~mV) and cuts 95th-percentile operational regret by $5.0\times$ (from 0.651~M / 13.7\% down to 0.131~M / 2.65\%). On IEEE-69 and Oberrhein-108, \textsf{RSC-4mV} similarly cuts 95th-percentile regret by $3.3\times$--$3.4\times$ relative to \textsf{Uprosp-Thresh} and \textsf{Modularity}, winning against \textsf{Opt-All} on 97\% of Oberrhein-108 draws while holding median operational regret to 0.04--0.43\%. Relaxing to \textsf{RSC-8mV} raises median NetGain (+0.146, +0.365, and +0.510~M) at moderate tail risk; in the paired 150-draw Uniform Retail TOU MC audit (Supplement Table~S5), \textsf{RSC-8mV} achieves the highest median NetGain among all eight methods on both IEEE-33 (+0.100~M) and Oberrhein-108 (+0.141~M). By contrast, queue-blind \textsf{Ubase-Blind} incurs 6.2--19.2\% median regret (20.5--39.2\% 95th-percentile) and negative median NetGain ($-0.584$~M on IEEE-33; $-0.548$~M on Oberrhein-108).
-  \item \textbf{Zero-Violation Proposition~1 Certification:} Across all 874/874 feasible Wholesale MC RSC evaluations and all 439/439 feasible Retail MC RSC evaluations (Fig.~\ref{fig:mc_oracle}c), plus all 90 ablation and 12 policy runs (1,415/1,415 total), Proposition~\ref{prop:primal} holds with \textit{zero violations}.
-\end{enumerate}
+\subsection{Unclamped Stochastic Operational Risk Audit}
+\label{sec:res_stoch}
 
-\subsection{Oberrhein Tie-Switch Reconfiguration Sensitivity}
-\label{sec:reconfig}
-Because radial distribution feeders undergo periodic switching for maintenance or seasonal load balancing, we evaluated two N-0 peak-load-feasible tie-switch reconfigurations on Oberrhein-108 preserving the exact same 108 buses, loads, and 24 pending applications: \textsf{Reconfig-1} (closing tie line L8 and opening sectionalizing line L7; minimum peak-load voltage 0.959~p.u., max loading 80.0\%) and \textsf{Reconfig-2} (closing tie line L66 and opening L1; minimum peak-load voltage 0.958~p.u., max loading 74.5\%; full metrics in Supplement Table~S4).
+Table~\ref{tab:stochastic} and Fig.~\ref{fig:stoch_era5}a audit IEEE-33 \texttt{Opt-Zonal} across $N=1{,}000$ AR(1) forecast-error trajectories with completely \emph{unclamped} ($0$--$100\%$) Forecast-DOE curtailment. Open-loop day-ahead dispatch suffers $44.8\%$ VVP ($\mathrm{CVaR}_{95}=17.68~\mathrm{mp.u.}$) on Retail and $85.8\%$ VVP ($17.60~\mathrm{mp.u.}$) on Wholesale (fixed reactive schedules also trigger apparent-power circle clipping on low-irradiance draws, explaining why \texttt{Open-Loop} exhibits higher curtailment than autonomous \texttt{Local VV}). Removing any artificial curtailment clamp shows that standalone 1-hour-ahead \texttt{Fcst-DOE} ($9~\mathrm{mp.u.}$ margin) still exhibits $4.0\%$ VVP ($1.71~\mathrm{mp.u.}$ $\mathrm{CVaR}_{95}$) on Retail and $5.0\%$ VVP ($2.22~\mathrm{mp.u.}$) on Wholesale strictly due to intra-interval forecast surprises; under heavy-tailed Student-$t(4)$ shocks, standalone \texttt{Fcst-DOE} ($9~\mathrm{mp.u.}$) reaches $6.4$--$6.5\%$ VVP ($4.89$--$4.96~\mathrm{mp.u.}$ $\mathrm{CVaR}_{95}$, peak $1.1042$~p.u.), and even a conservative $20~\mathrm{mp.u.}$ margin ($3.04$--$5.70\%$ curtailment) leaves $0.3\%$ residual VVP.
 
-Under \textsf{Reconfig-1}, the load transfer occurs along a stiff trunk segment and RSC zoning is completely invariant (Jaccard $=1.000$, 0 changed buses, identical 72 Green buses and 10 exempt sites). Under \textsf{Reconfig-2}, transferring a substantial lateral shifts electrical impedance paths markedly: re-executing RSC (in $<2$~ms) shrinks the exempt zone from 72 to 29 buses (10 to 5 exempt sites; Jaccard $=0.365$, 47 changed buses, coupling 2.93~mV). Retaining static base zones remains AC-feasible ($U_{\max}=1.0468$~p.u.), but re-executing RSC reduces operational regret from 0.102 to 0.008~M (Wholesale) and from 0.538 to 0.170~M (Retail), beating both static base zones (+0.084~M) and \textsf{Opt-All} (+0.115~M) under Retail valuation. This quantifies an important operational boundary: ex-ante RSC eligibility is stable under minor trunk switching, but permanent tie-switch reconfigurations require either re-executing RSC or restricting permanent Tier~0 exemptions to the intersection of Green zones across the DSO's planned switching states.
-
-\subsection{Stochastic $\mathrm{CVaR}_{95}$ Audit and Paired 5-Year Real ERA5 Validation}
-Table~\ref{tab:stochastic} and Fig.~\ref{fig:stoch_era5}a summarize the $N=1{,}000$ AR(1) stochastic audit on IEEE-33 \textsf{Opt-Zonal}. Under the Retail plan (3.17~MWh BESS), day-ahead open-loop operation yields 44.4\% VVP and 13.10~mV $\mathrm{CVaR}_{95}$. Forecast-based DOE recourse trades curtailment smoothly against tail risk: raising the voltage safety margin from 0 to 9~mV lowers VVP from 25.8\% to 1.4\% [0.8, 2.3] and exact $\mathrm{CVaR}_{95}$ from 6.32 to 0.54~mV at 1.33\% curtailment, while a 16~mV margin reaches 0.0\% VVP at 2.07\% curtailment. Higher sunrise initial state of charge ($\mathrm{SoC}_0=10\%\to 70\%$) preserves identical VVP (1.4\%) and near-invariant $\mathrm{CVaR}_{95}$ (0.54--0.59~mV) by shifting curtailment smoothly from 1.33\% to 2.54\% as charging headroom saturates (22.5\% to 53.1\% of trajectories). Heavy-tailed Student-$t(4)$ errors inflate 9~mV \textsf{Fcst-DOE} tail overshoot to $\mathrm{CVaR}_{95}=2.39$~mV (3.0\% VVP, max 1.0947~p.u.), which requires a 20~mV margin (2.59\% curtailment) to reduce to 0.19~mV. Crucially, adding an autonomous IEEE~1547-2018 local VV+VW backstop to 9~mV forecast DOE (\textsf{Hybrid}) eliminates violations completely (0.0\% [0.0, 0.4] VVP, 0.00~mV $\mathrm{CVaR}_{95}$, max 1.0633~p.u.) at virtually unchanged 1.33\% curtailment---even under heavy-tailed $t(4)$ stress.
+Layering autonomous local IEEE~1547-2018 VV+VW onto the $9~\mathrm{mp.u.}$ Forecast-DOE (\texttt{Hybrid} mode, \eqref{eq:hybrid_law}) eliminates overvoltage risk completely: $\mathrm{VVP}=0.0\%$ and $\mathrm{CVaR}_{95}=0.00~\mathrm{mp.u.}$ (max $U=1.0616$--$1.0620$~p.u.) under both Gaussian and heavy-tailed $t(4)$ shocks on both tariffs, with lower active curtailment ($1.39$--$1.43\%$ Retail; $3.07$--$3.11\%$ Wholesale) than standalone high-margin DOE. Across all $1{,}000$ trajectories, the damped fixed-point solver ($\alpha=0.12$) converges to maximum residual $1.0\times 10^{-5}$~p.u.\ ($0.01~\mathrm{mp.u.}$), confirming non-oscillatory stability even on high-$R/X$ laterals.
 
 \input{../tables/tab6_stochastic.tex}
 
-The Wholesale plan (0.19~MWh BESS) reveals an equally vital operational lesson: without battery charging headroom to absorb intra-hour forecast surprises, standalone 1-h-ahead \textsf{Fcst-DOE} suffers 67.4\% VVP (4.30~mV $\mathrm{CVaR}_{95}$) at 9~mV margin, whereas \textsf{Hybrid Fcst-DOE + Local VV+VW} restores 0.0\% VVP and 0.00~mV $\mathrm{CVaR}_{95}$ at 4.82\% curtailment---saving 0.73 percentage points of curtailment relative to standalone \textsf{Local VV+VW} (5.55\%). Across all 21 modes and both plans, minimum AC voltage remains strictly above 0.9448~p.u.\ ($>0.9300$~p.u.).
+\subsection{Calibrated 5-Year and Out-of-Sample (2021--2023) Historical ERA5 Validation}
+\label{sec:res_era5}
 
-\begin{figure*}[!t]
-\centering
-\includegraphics[width=\textwidth]{../figures/fig5_stochastic_and_era5.pdf}
-\caption{(a)~Exact Rockafellar--Uryasev $\mathrm{CVaR}_{95}$ vs.\ expected daily curtailment frontier on IEEE-33 ($N=1{,}000$ AR(1) Gaussian and heavy-tailed $t(4)$ trajectories), highlighting zero-overshoot Hybrid DOE + Local VV+VW backstop; (b)~paired 5-year historical ERA5 (2019--2023) Combined $\Delta$NPV differences with exact 95\% Student-$t$ ($\mathrm{df}=4$) confidence intervals.}
-\label{fig:stoch_era5}
-\end{figure*}
-
-Table~\ref{tab:era5} and Fig.~\ref{fig:stoch_era5}b present the paired 5-year historical ERA5 (2019--2023) chronological validation across all 210 strategy-year runs. Four empirical conclusions stand out:
+Table~\ref{tab:era5} and Fig.~\ref{fig:stoch_era5}b test all major tiers chronologically over five real ECMWF ERA5 years (2019--2023, $43{,}824$~h/site) and specifically isolate strictly out-of-sample holdout years 2021--2023 ($26{,}280$~h/site) unseen during planning calibration:
 \begin{enumerate}
-  \item \textbf{Consistent Exemption Gain vs.\ \textsf{Opt-All}:} Across all 30 feeder--tariff--year combinations (5/5 years on every feeder and tariff), \textsf{Opt-Zonal} strictly beats \textsf{Opt-All} with narrow positive 95\% CIs: +0.12~M (IEEE-33 W), +0.11~M (IEEE-69 W), +0.57~M (Oberrhein W), +0.11~M (IEEE-33 R), +0.13~M (IEEE-69 R), and +1.20~M (Oberrhein R).
-  \item \textbf{Closed-Loop Control Effort vs.\ Open-Loop OLTC Risk:} While uncorrected open-loop operation experiences 101--978 overvoltage hours/yr under real ERA5 weather, closed-loop \textsf{Opt-Zonal} eliminates all voltage violations (0.0~h/yr across all 5 years) using 80--593~Mvarh/yr of reactive absorption and only 0.02--0.20\% active curtailment. By contrast, open-loop \textsf{OLTC-2step} optimized on 5 typical days suffers 107.6~h/yr (IEEE-33, $U_{\max}=1.086$~p.u.) and 13.8--14.2~h/yr (IEEE-69, $U_{\max}=1.070$~p.u.) of uncorrected voltage violations on real historical summer peaks, demonstrating that static diurnal tap schedules require reactive or DOE backstops in operation.
-  \item \textbf{Real-Weather Competitiveness of Zero-Telemetry Local Droop:} On Nanjing ERA5 weather under Retail TOU, \textsf{Opt-Zonal} beats \textsf{Local-VV} 5/5 years on both IEEE-33 (+0.43~M, CI [+0.24, +0.61]) and IEEE-69 (+0.29~M, CI [+0.17, +0.41]), while statistically tying \textsf{Local-VV+VW} ($-0.09$ and $-0.01$~M; CIs spanning zero). Under Wholesale-Only, lower-cost zero-telemetry \textsf{Local-VV+VW} outperforms telemetered \textsf{Opt-Zonal} across all three feeders ($-0.46$, $-0.36$, and $-0.71$~M) because \textsf{Opt-Zonal} hosts larger PV capacity (4.17--4.35~MW on IEEE-33) whose quadratic reverse-power $I^2R$ losses grow during bright real-weather summer peaks.
-  \item \textbf{Climatic Sensitivity of Arbitrage BESS Sizing (Oberrhein-108 Retail):} Out-of-sample German ERA5 testing exposes an important planning caveat: Oberrhein-108's 5-day planning model assumes higher irradiance ($\approx 1{,}460$~EFLH) than actual Karlsruhe/Oberrhein ERA5 weather (1,171--1,266~EFLH). Consequently, the 7.08~MWh retail-arbitrage BESS sized by \textsf{Opt-Zonal} achieves only 240.4~EFC/yr under causal German operation (vs.\ 274.2~EFC/yr for smaller \textsf{Mand-Zonal} storage), causing zero-BESS \textsf{Local-VV} (64.15~M) to outperform \textsf{Opt-Zonal} (61.39~M) by +2.76~M. Even in this over-sized regime, however, RSC exemption saves +1.20~M vs.\ \textsf{Opt-All} (60.20~M) by preventing unnecessary BESS and telemetry deployment across the 10 stiff Green sites.
+  \item \emph{Consistent zonal exemption gain (\texttt{Opt-Zonal $-$ Opt-All}):} Strictly positive across all $6/6$ feeder--tariff regimes ($30/30$ total years, $18/18$ OOS years): $+0.093$, $+0.103$, and $+0.267$~M~CNY (W) and $+0.084$, $+0.078$, and $+0.308$~M~CNY (R).
+  \item \emph{Resistive $12.66$~kV feeders---Tier-2 VVO+MPC outperforms zero-telemetry \texttt{Local-VV+VW}:} Equipped with causal closed-form VVO \eqref{eq:vvo} and PV-coupled Forecast-MPC, \texttt{Opt-Zonal} beats \texttt{Local-VV+VW} in $4/4$ resistive $12.66$~kV regimes ($20/20$ total years, $12/12$ OOS years): $+0.50$~M (W) / $+1.42$~M (R) on IEEE-33 and $+0.35$~M (W) / $+1.00$~M (R) on IEEE-69, while slashing active curtailment by $2.6$--$12.5\times$ ($0.01$--$0.05\%$ vs.\ $0.06$--$0.27\%$). Stacked \texttt{OLTC+RSC-Zonal} similarly outperforms \texttt{OLTC+Local-VV} by $+0.33$ to $+1.56$~M ($20/20$ years).
+  \item \emph{Stiff $20$~kV cables---Zero-telemetry \texttt{RSC-T0+T1} wins at $1.30$~CNY/Wh, flipping at $0.80$~CNY/Wh:} On Oberrhein-108 at $1.30$~CNY/Wh, \texttt{Opt-Zonal} trails \texttt{Local-VV+VW} by $-0.54$~M (W) and $-0.62$~M (R) because 19 RTUs outweigh small cable loss savings; zero-telemetry \texttt{RSC-T0+T1} achieves $0.0$~h/yr violations and stays within $0.007$~M of universal \texttt{Local-VV+VW} while exempting $5/24$ sites. When BESS capex falls to $0.80$~CNY/Wh (Supplement Table~S9), Retail \texttt{Opt-Zonal} decisively beats \texttt{Local-VV+VW} across all three feeders ($+4.57$~M IEEE-33, $+3.84$~M IEEE-69, $+4.68$~M Oberrhein-108, $15/15$ years), while \texttt{Opt-Zonal $-$ Opt-All} turns negative ($-0.02$ to $-0.47$~M), independently validating the capex phase transition in chronological weather data.
+  \item \emph{Closed-loop voltage security:} All Tier-1 and Tier-2 strategies achieve $0.0$~h/yr closed-loop \emph{overvoltage} across all 30 feeder-years. The $22.2$--$23.4$~h/yr logged on IEEE-69 Wholesale (\texttt{Local-VV+VW}, \texttt{Opt-Zonal}, \texttt{Opt-All}) are purely pre-existing brownfield summer heatwave evening dips ($\min U=0.9296$~p.u., $0.34~\mathrm{mp.u.}$ below $0.930$), which Retail \texttt{Opt-Zonal} eliminates completely ($0.0$~h/yr, $\min U=0.9303$~p.u.) via evening battery discharge. By contrast, open-loop \texttt{OLTC-2step} suffers $130.0$--$317.4$~h/yr violations on $12.66$~kV feeders (cloudy daytime dips to $0.926$~p.u.\ and clear-sky spikes to $1.089$~p.u.).
 \end{enumerate}
 
 \input{../tables/tab7_era5_5yr.tex}
 
-\subsection{Multi-Tariff BESS Capex Phase Transition and OFAT Sensitivity}
-\label{sec:capex_ofat}
-Fig.~\ref{fig:capex_ablation}a maps \textsf{Opt-Zonal} minus \textsf{Opt-All} Combined $\Delta$NPV across all-in BESS capex from 0.50 to 1.50~CNY/Wh under three tariff spreads on IEEE-33. The capex phase-transition threshold where universal all-site arbitrage overtakes RSC exemption is not a universal hardware constant---it shifts monotonically with tariff spread:
-\begin{itemize}
-  \item \textbf{Wholesale-Only (Zero Retail Transfer):} Crossover occurs at $\approx 0.79$~CNY/Wh (\textsf{Opt-Zonal} wins $+0.032$~M at 0.80~CNY/Wh and flips to $-0.406$~M at 0.65~CNY/Wh; similar $\approx 0.77$--$0.79$~CNY/Wh crossovers hold on IEEE-69 and Oberrhein-108).
-  \item \textbf{Compressed Retail TOU (2.0:1):} Crossover rises to $\approx 1.03$~CNY/Wh ($+0.065$~M at 1.10 vs.\ $-0.089$~M at 0.95~CNY/Wh).
-  \item \textbf{Uniform Retail TOU (2.7:1):} Crossover rises further to $\approx 1.23$~CNY/Wh on IEEE-33 ($\approx 0.92$~CNY/Wh on IEEE-69 and $\approx 1.31$~CNY/Wh on Oberrhein-108).
-\end{itemize}
-
-One-factor-at-a-time (OFAT) sensitivity across 13 parameter perturbations on IEEE-33 (discount rate 4--8\%, PV capex 2,500--4,000~CNY/kW, loss cost 0.35--0.75~CNY/kWh, midday export 0.15--0.35~CNY/kWh, and telemetry capex 0--100~kCNY/site) confirms high structural robustness: under Wholesale-Only, \textsf{Opt-Zonal} beats \textsf{Opt-All} in 12/13 cases (all except zero telemetry cost) and beats \textsf{Local-VV} up to 50~kCNY/site ($+0.045$~M at 50~kCNY, flipping at $c_{\mathrm{tel}}^*=51.8$~kCNY/site); under Retail TOU, \textsf{Opt-Zonal} beats \textsf{Local-VV} up to 80.0~kCNY/site and beats \textsf{Opt-All} across all cases except ultra-low discount rate ($r=4\%$, $-0.086$~M) or suppressed export tariff (0.15~CNY/kWh, $-0.169$~M), both of which widen private arbitrage value on Green buses.
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig5_stochastic_and_era5.pdf}
+\caption{Operational validation: (a) unclamped stochastic risk--curtailment frontier ($N=1{,}000$, IEEE-33, exact Rockafellar--Uryasev $\mathrm{CVaR}_{95}$ in mp.u.); (b) transparent paired 5-year ERA5 Combined $\Delta\mathrm{NPV}$ differences with Student-$t$ 95\% CIs explicitly contrasting \texttt{Opt-Zonal} against \texttt{Local-VV+VW}, \texttt{Opt-All}, \texttt{Mand-Zonal}, and stacked \texttt{OLTC+Local-VV}.}
+\label{fig:stoch_era5}
+\end{figure*}
 
 \begin{figure*}[!t]
 \centering
 \includegraphics[width=\textwidth]{../figures/fig6_capex_multitariff_ablation.pdf}
-\caption{(a)~Multi-tariff BESS capex phase-transition curves on IEEE-33 showing how the exemption-vs.-arbitrage crossover shifts from $\approx 0.79$~CNY/Wh (Wholesale-Only) to $\approx 1.03$~CNY/Wh (Compressed Retail 2.0:1) and $\approx 1.23$~CNY/Wh (Uniform Retail 2.7:1); (b)~IEEE-33 Wholesale $3\times 5$ RSC parameter and coupling-peeling ablation heatmap.}
-\label{fig:capex_ablation}
+\caption{Economic and topological sensitivity boundaries: (a) tariff-dependent BESS capex phase transition on IEEE-33; (b) multi-feeder Monte Carlo coupling-cap Pareto frontier ($\Delta U_c^{\max}\in\{2,4,6,8,12,\infty\}~\mathrm{mp.u.}$) mapping median exempt share against worst-5\% post-telemetry $\mathrm{CVaR}_5$ NetGain.}
+\label{fig:capex_pareto}
 \end{figure*}
 
-% ==============================================================================
-\section{Discussion and Limitations}
+% ============================================================================
+\section{Policy Implications, Queue Governance, and Limitations}
 \label{sec:discussion}
 
-\subsection{Actionable Three-Tier Eligibility Guidance for DSOs}
-Synthesizing the deterministic, Monte Carlo, equilibrium, and 5-year ERA5 results yields a transparent, non-prescriptive three-tier decision framework for DSOs:
+\subsection{Three-Tier DSO Deployment Blueprint and Sequential Queue Governance}
+\label{sec:policy_blueprint}
+
+The combined deterministic, Monte Carlo, and chronological ERA5 evidence translates into a concrete three-tier operational rulebook for regulators and DSOs:
 \begin{enumerate}
-  \item \textbf{Deploy Tier~0 Exemption First via RSC:} Before mandating telemetry or storage anywhere on a radial feeder, run Algorithm~\ref{alg:rsc} ($<2$~ms). Sites inside the root-connected Stiff-Exempt zone $\mathcal{G}$ (with $\Delta U_c^{\max}=4$~mV for strict tail-risk control or 8~mV when telemetry costs are high) can be fast-tracked with certified Proposition~\ref{prop:primal} regret bounds.
-  \item \textbf{Exhaust Zero-Telemetry Tier~1 Controls Before Adding Utility SCADA:} On stiff 20~kV feeders (Oberrhein-108) or lightly constrained Wholesale feeders (IEEE-69), autonomous IEEE~1547-2018 \textsf{Local-VV+VW} and substation \textsf{OLTC+Local-VV} already unlock 96--100\% of the queue without per-site RTU costs, outperforming telemetered DOEs unless retail TOU arbitrage or sub-0.80~CNY/Wh BESS motivates managed storage.
-  \item \textbf{Reserve Tier~2 Telemetered Control and Credits for Managed Subtrees $\mathcal{M}$:} On resistive voltage-constrained laterals (IEEE-33) or where BESS co-optimization is active, stacking \textsf{OLTC+RSC-Zonal} and pairing 1-h forecast DOEs with mandatory local VV+VW backstops delivers the highest combined welfare and zero tail voltage risk. Crucially, utilities should replace blunt storage-ratio floors---which destroy both private and social welfare---with loss-reflective reactive/export coordination or targeted zonal credits inside $\mathcal{M}$.
+  \item \emph{Screen first with multi-hour RSC ($\Delta U_m=10~\mathrm{mp.u.}$, $\Delta U_c^{\max}=4~\mathrm{mp.u.}$):} In $<12$~ms, DSOs isolate the root-connected stiff core $\mathcal{G}$ where telemetry and storage requirements yield negative net value above the tariff-dependent BESS capex threshold.
+  \item \emph{Match Tier~1 vs.\ Tier~2 to feeder stiffness and storage economics:} On stiff $20$~kV underground cables at current BESS costs ($1.30$~CNY/Wh or $0.30$~EUR/Wh), deploy zero-telemetry \texttt{RSC-T0+T1} rather than costly RTUs; on resistive $12.66$~kV feeders (or wherever low BESS capex / high retail spreads make storage profitable), deploy Tier-2 \texttt{Opt-Zonal} with causal VVO, unclamped Forecast-DOE, and mandatory local IEEE~1547-2018 backstop.
+  \item \emph{Prevent sequential-queue lock-in via hosting envelopes and a universal Tier-1 firmware floor:} Real interconnection queues arrive sequentially over multiple years \cite{desanti2025apenergy}; granting irrevocable unity-PF firm access to today's upstream applicants could sterilize downstream capacity when future cohorts shift the cutset boundary. Two practical safeguards eliminate this risk at zero hardware cost: (i) evaluate Algorithm~1 against long-term feeder-level ultimate solar buildout envelopes $C_j^{\mathrm{tgt}}$ rather than only today's pending batch, and (ii) adopt \texttt{RSC-T1Floor+DOE} as the default grid code---requiring standard IEEE~1547-2018 Volt--Var/Volt--Watt firmware on all new inverters (zero hardware cost, zero normal-operation penalty as shown in Tables~\ref{tab:baselines} and~\ref{tab:era5}) while reserving SCADA telemetry and storage incentives strictly for $\mathcal{M}$.
 \end{enumerate}
 
-\subsection{Methodological Scope and Limitations}
-Five explicit modeling boundaries warrant care in practical deployment and motivate future work:
-\begin{itemize}
-  \item \textbf{Balanced MV Representation:} Our LinDistFlow and AC-PF models represent balanced three-phase MV networks; unbalanced four-wire low-voltage (LV) feeders with single-phase rooftop PV and mutual phase coupling require unbalanced three-phase sensitivity extensions \cite{liu2023rdoe_tpwrs}.
-  \item \textbf{Topology Reconfiguration:} As quantified in Section~\ref{sec:reconfig}, while minor trunk switching leaves RSC invariant, major tie-switch transfers can shift up to 47 buses on Oberrhein-108. Utilities operating frequent seasonal reconfigurations should define permanent Tier~0 exemptions as $\bigcap_{s}\mathcal{G}^{(s)}$ across planned normal switching topologies, or treat Tier~1 autonomous \textsf{Local-VV+VW} as the default safety floor for switchable boundary zones.
-  \item \textbf{Protection and Fault-Current Coordination:} High DER penetration can alter short-circuit fault currents, induce sympathetic tripping, and desensitize directional overcurrent relays. Ex-ante RSC eligibility addresses steady-state voltage and thermal limits and must be paired with standard utility fault-level and protection-coordination screening.
-  \item \textbf{Climatic Calibration of Arbitrage Storage:} As revealed by our German ERA5 validation on Oberrhein-108 Retail, deterministic 5-day sizing calibrated to higher-irradiance profiles over-builds arbitrage batteries relative to lower-EFLH real weather; operational storage sizing should always calibrate representative days directly to multi-year site-specific reanalysis data.
-  \item \textbf{Thermal-Dominated Feeders:} While Algorithm~\ref{alg:rsc} includes a prospective thermal screen ($\tau_{\mathrm{th}}=0.95$, active on Oberrhein-108), Proposition~\ref{prop:primal}'s closed-form reactive compensation targets voltage-dominated bottlenecks; deeply thermal-congested urban cables may require active curtailment or direct conductor reinforcement alongside RSC screening.
-\end{itemize}
+\subsection{Methodological Limitations and Future Research}
+\label{sec:limitations}
 
-% ==============================================================================
+Four modeling boundaries define avenues for future work:
+\begin{enumerate}
+  \item \emph{Three-phase unbalance and neutral-shift coupling:} The present formulation assumes balanced positive-sequence MV feeders. On strongly unbalanced MV/LV networks ($0.5$--$1.5\%$ phase unbalance, i.e., $5$--$15~\mathrm{mp.u.}$), off-diagonal Carson mutual impedances break Lemma~1's scalar non-negative monotonicity ($R_{im}\ge R_{kk}$), requiring worst-phase block-norm coupling bounds and per-phase subtree actuation conditions (Supplement Remark~1).
+  \item \emph{Sub-hourly cloud-edge transients:} Both the stochastic audit and ERA5 validation operate at 1-hour resolution, smoothing 10-second to 5-minute irradiance ramps where autonomous local inverter loops and inverter phase-locked loops interact most strongly; high-frequency EMT/quasi-static validation of \eqref{eq:hybrid_law} remains valuable future work.
+  \item \emph{Non-variational equilibria and incentive design:} While \texttt{VGNE-*} rigorously solves uniform shadow-price congestion rationing, asymmetric first-come-first-served queue rules induce non-variational equilibria \cite{facchinei2010gnep}; extending RSC zones to dynamic locational tariff design or peer-to-peer limit exchanges \cite{seculex2027epsr} is a natural continuation.
+  \item \emph{Dynamic topology and protection coordination:} Although $\Delta U_c^{\max}=4~\mathrm{mp.u.}$ achieved $100\%$ invariance across two N-0 Oberrhein tie-switch reconfigurations, N-1 contingency switching and directional overcurrent protection re-coordination on heavily penetrated feeders warrant dedicated study.
+\end{enumerate}
+
+% ============================================================================
 \section{Conclusions}
 \label{sec:conclusions}
 
-This paper presented an ex-ante Radial Sensitivity-Cutset (RSC) zoning methodology to govern storage and control eligibility in radial MV distribution feeders. By combining one prospective nonlinear AC power-flow pass, a thermal screen, root-connectedness closure, and sensitivity-based boundary peeling ($\Delta U_c^{\max}=4$~mV), RSC partitions feeders in under 2~ms while enabling Lemma~1 (Cutset Uniformity) and Proposition~1 (a constructive Primal-Projection Global Upper Bound on operational regret). Across 1,415 reference, ablation, and queue-aware Monte Carlo evaluations, Proposition~1 achieved 100\% validity with zero violations, overcoming the two-sided failure of naive first-order dual linearization.
+This paper presented an ex-ante Radial Sensitivity-Cutset (RSC) zoning framework for allocating interconnection telemetry, active/reactive control, and storage eligibility across radial MV distribution feeders. Running in $3.3$--$11.8$~ms over five critical operating hours, RSC enforces root-connected contiguity and peels inter-zone coupling to $\Delta U_c^{\max}=4~\mathrm{mp.u.}$ ($50.6$~V at $12.66$~kV; $80.0$~V at $20$~kV), supported by Lemma~1's uniform-coupling property and Proposition~1's primal-projection regret upper bound. Across three brownfield feeders, dual Wholesale/Retail and native German EUR valuations, Investor Variational GNE analysis, 450 randomized Monte Carlo draws, $N=1{,}000$ unclamped heavy-tailed stochastic audits, and strictly out-of-sample 2021--2023 ERA5 simulations, the results establish three clear conclusions: (i) coupling peeling functions as post-telemetry tail-risk insurance against upstream-heavy queue draws; (ii) optimal tier selection is governed by feeder electrical stiffness and the tariff-dependent BESS capex phase transition---favoring Tier-2 \texttt{Opt-Zonal} on resistive $12.66$~kV feeders and zero-telemetry \texttt{RSC-T0+T1} on stiff $20$~kV cables at $1.30$~CNY/Wh; and (iii) combining unclamped centralized Forecast-DOE with a damped autonomous IEEE~1547-2018 local backstop eliminates heavy-tailed overvoltage risk while a zero-cost Tier-1 firmware floor (\texttt{RSC-T1Floor+DOE}) safeguards future sequential queues.
 
-Extensive co-primary Wholesale-Only and Uniform Retail TOU benchmarks across IEEE-33, IEEE-69, and Oberrhein-108 demonstrate that: (i)~RSC guarantees 100\% root-connectedness and cuts 95th-percentile operational regret by $3.3\times$--$5.0\times$ relative to unpeeled thresholds and graph-partitioning comparators (\textsf{Modularity}, \textsf{Spectral}), reaching Rank~5--14/174 against an exact contiguous Oracle on IEEE-33; (ii)~explicitly benchmarking against zero-telemetry IEEE~1547-2018 \textsf{Local-VV/VV+VW} and diurnal OLTC cleanly identifies when autonomous local control suffices (stiff 20~kV Oberrhein-108 and IEEE-69 Wholesale) versus when stacked \textsf{OLTC+RSC-Zonal} yields superior system welfare (resistive IEEE-33 and Retail TOU regimes); (iii)~self-interested investor equilibria confirm that blunt 40\% storage mandates harm both investors and society on every feeder; (iv)~the capex threshold where all-site storage overtakes exemption is governed jointly by tariff spread ($\approx 0.79$~CNY/Wh Wholesale vs.\ $\approx 1.23$~CNY/Wh Uniform Retail on IEEE-33); and (v)~combining forecast-based DOE with an autonomous IEEE~1547-2018 local VV+VW backstop eliminates tail overvoltage violations across 1,000 heavy-tailed $t(4)$ scenarios and 5~years of real historical ERA5 weather.
+\section*{CRediT Authorship Contribution Statement}
+\textbf{Fengrong Gu:} Conceptualization, Methodology, Software, Validation, Formal analysis, Investigation, Data curation, Writing -- original draft, Writing -- review \& editing, Visualization.
 
-% ==============================================================================
 \section*{Declaration of Competing Interest}
 The author declares that there are no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
 
 \section*{Funding}
 This research did not receive any specific grant from funding agencies in the public, commercial, or not-for-profit sectors.
 
-\section*{Data and Code Availability}
-All simulation source code, exact feeder specifications, 5-year historical ECMWF ERA5 meteorological data (2019--2023), frozen result CSVs, and reproduction scripts are openly archived at \url{https://github.com/Schemingk/zone-differentiated-pv-hosting}.
+\section*{Data Availability}
+All source code, ERA5 weather datasets, simulation outputs, and LaTeX files are openly available at \url{https://github.com/Schemingk/zone-differentiated-pv-hosting}.
 
 \bibliographystyle{elsarticle-num}
 \bibliography{references}

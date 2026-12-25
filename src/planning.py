@@ -1,6 +1,14 @@
 """
-Multi-Season Convex LinDistFlow Planning Engine, Exact AC-PF Verification,
-Proposition 1 Primal-Projection Upper Bound, Three-Tier Baselines, and Investor Equilibria.
+Techno-Economic Planning Engine:
+  1. Strict AC-PF feasibility (6 mp.u. lower-voltage buffer on 12.66 kV, 3 mp.u. on 20 kV -> 0.0 mp.u. slop).
+  2. Dual economic perspectives side-by-side: Wholesale-Only (zero retail transfer),
+     Uniform Retail TOU (2.7:1 peak/valley), and Compressed Retail TOU (2.0:1 peak/valley).
+  3. Lemma 1 (Radial Cutset Uniform Coupling) + Proposition 1 (Rigorous Primal-Projection
+     Upper Bound on Operational Regret) + complementary first-order dual lower estimate.
+  4. Autonomous Local IEEE 1547-2018 Volt-Var & Volt-Var+Volt-Watt baselines (zero telemetry),
+     OLTC + Local-VV, OLTC + RSC Zonal stacked hierarchy, and Greedy Min-Cost Reconductoring.
+  5. Investor Best-Response Equilibrium (maximizing strictly Investor dNPV under fixed DSO rules,
+     including Zonal Grid-Value BESS Credits funded from DSO loss savings) vs. Social Planner.
 """
 
 import copy
@@ -15,11 +23,12 @@ import cvxpy as cp
 from economics import crf, default_tou_retail_tariff, default_export_tariff, zone_retail_tariffs_24h
 from fast_hc import RadialDistFlowModel
 from feeders import FeederBenchmark, batched_exact_ac_pf
-from zoning import ZoningPartitionV7, compute_rsc_zoning_v7
+from zoning import ZoningPartition, compute_rsc_zoning
+from era5_calibration import build_calibrated_feeder
 
 
 @dataclass
-class V7EconConfig:
+class EconConfig:
     pv_capex_cny_per_kw: float = 3200.0
     bess_allin_cny_per_wh: float = 1.30          # 1.30 Binding-Mandate vs 0.80 Low-Capex Arbitrage
     bess_duration_h: float = 2.0
@@ -101,6 +110,31 @@ class V7EconConfig:
                 wh[h] = 0.68
             pb = np.tile(wh[:, None], (1, N))
             ps = np.tile(np.maximum(wh - 0.02, 0.05)[:, None], (1, N))
+        elif self.tariff_mode == "eu_wholesale_eur":
+            wh = np.full(24, 0.095, dtype=float)
+            for h in (0, 1, 2, 3, 4, 5, 6, 23):
+                wh[h] = 0.070
+            for h in (10, 11, 12, 13, 14, 15):
+                wh[h] = 0.045
+            for h in (8, 9, 17, 18, 19, 20, 21):
+                wh[h] = 0.145
+            pb = np.tile(wh[:, None], (1, N))
+            ps = np.tile(np.maximum(wh - 0.005, 0.01)[:, None], (1, N))
+        elif self.tariff_mode == "eu_retail_eur":
+            rt = np.full(24, 0.25, dtype=float)
+            for h in (0, 1, 2, 3, 4, 5, 6, 23):
+                rt[h] = 0.18
+            for h in (11, 12, 13, 14):
+                rt[h] = 0.21
+            for h in (8, 9, 10):
+                rt[h] = 0.30
+            for h in (17, 18, 19, 20, 21):
+                rt[h] = 0.34
+            ex = np.full(24, 0.065, dtype=float)
+            for h in range(10, 16):
+                ex[h] = 0.045
+            pb = np.tile(rt[:, None], (1, N))
+            ps = np.tile(ex[:, None], (1, N))
         else:
             raise ValueError(f"Unknown tariff_mode: {self.tariff_mode}")
         return pb, ps
@@ -109,6 +143,30 @@ class V7EconConfig:
         n_days = len(fb.day_weights)
         pb24, ps24 = self.build_tariffs_24h(fb)
         return np.tile(pb24, (n_days, 1)), np.tile(ps24, (n_days, 1))
+
+
+def make_eu_eur_config(tariff_mode: str = "eu_wholesale_eur", bess_eur_per_wh: float = 0.32) -> EconConfig:
+    """European (German) EUR techno-economic parameters for Oberrhein-108 sensitivity (units: EUR/kWh, kEUR, M EUR)."""
+    return EconConfig(
+        pv_capex_cny_per_kw=850.0,
+        bess_allin_cny_per_wh=bess_eur_per_wh,
+        bess_duration_h=2.0,
+        project_life_yr=25,
+        bess_life_yr=12,
+        bess_replacement_ratio=0.70,
+        discount_rate=0.05,
+        pv_om_rate=0.015,
+        bess_om_rate=0.020,
+        pv_annual_degradation=0.005,
+        loss_cost_cny_per_kwh=0.12,
+        bess_wear_cny_per_kwh=0.005,
+        telemetry_capex_kcny_per_site=3.5,
+        telemetry_om_kcny_per_site_yr=0.35,
+        recond_kcny_per_km_12kv=75.0,
+        recond_kcny_per_km_20kv=110.0,
+        tariff_mode=tariff_mode,
+        midday_export_cny=0.045,
+    )
 
 
 def _build_sparse_tree_matrix(model: RadialDistFlowModel) -> Tuple[sp.csc_matrix, np.ndarray]:
@@ -126,13 +184,13 @@ def _build_sparse_tree_matrix(model: RadialDistFlowModel) -> Tuple[sp.csc_matrix
 
 
 def _v_lower_buffer(fb: FeederBenchmark) -> float:
-    """Strict LinDistFlow lower-voltage safety buffer so AC-PF never dips below v_min_pu."""
-    return 0.006 if fb.vn_kv < 18.0 else 0.003
+    """Strict LinDistFlow lower-voltage safety buffer (4.5 mp.u. at 12.66 kV; 2.5 mp.u. at 20 kV) so AC-PF never dips below v_min_pu."""
+    return 0.0045 if fb.vn_kv < 18.0 else 0.0025
 
 
-def compute_brownfield_reference_v7(
+def compute_brownfield_reference(
     fb: FeederBenchmark,
-    econ: V7EconConfig,
+    econ: EconConfig,
     v0_pu: Optional[float] = None,
     base_pv_mw: Optional[np.ndarray] = None,
 ) -> Dict[str, float]:
@@ -177,7 +235,7 @@ def compute_brownfield_reference_v7(
 
 def _evaluate_stakeholder_dcf(
     fb: FeederBenchmark,
-    econ: V7EconConfig,
+    econ: EconConfig,
     bf_ref: Dict[str, float],
     model: RadialDistFlowModel,
     v0: float,
@@ -305,9 +363,9 @@ def _evaluate_stakeholder_dcf(
     }
 
 
-def solve_v7_strategy(
+def solve_planning_strategy(
     fb: FeederBenchmark,
-    econ: V7EconConfig,
+    econ: EconConfig,
     strategy_name: str,
     flex_bus_mask: np.ndarray,
     bess_bus_mask: np.ndarray,
@@ -328,6 +386,7 @@ def solve_v7_strategy(
     bess_credit_cny_per_kwh: Optional[np.ndarray] = None,
     fixed_v0_vec: Optional[np.ndarray] = None,
     return_arrays: bool = True,
+    new_pv_only_ctrl: bool = False,
 ) -> Dict:
     """
     Solve convex planning QP (Social Planner OR Investor Best-Response Equilibrium)
@@ -336,7 +395,7 @@ def solve_v7_strategy(
     v0 = fb.v0_pu if v0_pu is None else float(v0_pu)
     base_pv = fb.base_pv_mw if base_pv_mw is None else np.asarray(base_pv_mw, dtype=float)
     target_pv = fb.target_pv_mw if target_pv_mw is None else np.asarray(target_pv_mw, dtype=float)
-    bf_ref = compute_brownfield_reference_v7(fb, econ, v0_pu=v0, base_pv_mw=base_pv) if brownfield_ref is None else brownfield_ref
+    bf_ref = compute_brownfield_reference(fb, econ, v0_pu=v0, base_pv_mw=base_pv) if brownfield_ref is None else brownfield_ref
 
     model = fb.model
     recond_km = 0.0
@@ -419,25 +478,50 @@ def solve_v7_strategy(
             constraints.append(q_pv_sub[:, rigid_pos] == 0.0)
         if len(flex_pos) > 0:
             day_t = np.where(fb.pv_profile_pu > 1e-4)[0]
-            s_inv_flex_d = cp.outer(np.ones(len(day_t)), s_inv_sub[flex_pos])
-            q_fl = q_pv_sub[day_t, :][:, flex_pos]
-            p_fl = p_pv_sub[day_t, :][:, flex_pos]
-            constraints.extend([
-                q_fl <= econ.q_max_ratio * s_inv_flex_d,
-                q_fl >= -econ.q_max_ratio * s_inv_flex_d,
-            ])
-            c1 = float(np.sqrt(1.0 - 0.22 ** 2))
-            c2 = float(np.sqrt(1.0 - 0.44 ** 2))
-            k1 = (1.0 - c1) / 0.22
-            k2 = (c1 - c2) / 0.22
-            b2 = c1 + k2 * 0.22
-            constraints.extend([
-                p_fl + k1 * q_fl <= s_inv_flex_d,
-                p_fl - k1 * q_fl <= s_inv_flex_d,
-                p_fl + k2 * q_fl <= b2 * s_inv_flex_d,
-                p_fl - k2 * q_fl <= b2 * s_inv_flex_d,
-                (w_t @ p_pv_sub[:, flex_pos]) >= (1.0 - econ.max_curtail_ratio) * (w_t @ pv_ac_avail_sub[:, flex_pos]),
-            ])
+            if new_pv_only_ctrl:
+                base_fl = base_pv[pv_idx[flex_pos]]
+                s_inv_new_fl = (pv_cap_sub[flex_pos] - base_fl) / econ.dc_ac_ratio
+                s_inv_ctrl_d = cp.outer(np.ones(len(day_t)), s_inv_new_fl)
+                p_base_fl_d = np.outer(ac_prof[day_t], base_fl)
+                p_new_fl = p_pv_sub[day_t, :][:, flex_pos] - p_base_fl_d
+                q_fl = q_pv_sub[day_t, :][:, flex_pos]
+                constraints.extend([
+                    p_new_fl >= 0.0,
+                    q_fl <= econ.q_max_ratio * s_inv_ctrl_d,
+                    q_fl >= -econ.q_max_ratio * s_inv_ctrl_d,
+                ])
+                c1 = float(np.sqrt(1.0 - 0.22 ** 2))
+                c2 = float(np.sqrt(1.0 - 0.44 ** 2))
+                k1 = (1.0 - c1) / 0.22
+                k2 = (c1 - c2) / 0.22
+                b2 = c1 + k2 * 0.22
+                constraints.extend([
+                    p_new_fl + k1 * q_fl <= s_inv_ctrl_d,
+                    p_new_fl - k1 * q_fl <= s_inv_ctrl_d,
+                    p_new_fl + k2 * q_fl <= b2 * s_inv_ctrl_d,
+                    p_new_fl - k2 * q_fl <= b2 * s_inv_ctrl_d,
+                    (w_t @ (p_pv_sub[:, flex_pos] - np.outer(ac_prof, base_fl))) >= (1.0 - econ.max_curtail_ratio) * (w_t @ (pv_ac_avail_sub[:, flex_pos] - np.outer(ac_prof, base_fl))),
+                ])
+            else:
+                s_inv_flex_d = cp.outer(np.ones(len(day_t)), s_inv_sub[flex_pos])
+                q_fl = q_pv_sub[day_t, :][:, flex_pos]
+                p_fl = p_pv_sub[day_t, :][:, flex_pos]
+                constraints.extend([
+                    q_fl <= econ.q_max_ratio * s_inv_flex_d,
+                    q_fl >= -econ.q_max_ratio * s_inv_flex_d,
+                ])
+                c1 = float(np.sqrt(1.0 - 0.22 ** 2))
+                c2 = float(np.sqrt(1.0 - 0.44 ** 2))
+                k1 = (1.0 - c1) / 0.22
+                k2 = (c1 - c2) / 0.22
+                b2 = c1 + k2 * 0.22
+                constraints.extend([
+                    p_fl + k1 * q_fl <= s_inv_flex_d,
+                    p_fl - k1 * q_fl <= s_inv_flex_d,
+                    p_fl + k2 * q_fl <= b2 * s_inv_flex_d,
+                    p_fl - k2 * q_fl <= b2 * s_inv_flex_d,
+                    (w_t @ p_pv_sub[:, flex_pos]) >= (1.0 - econ.max_curtail_ratio) * (w_t @ pv_ac_avail_sub[:, flex_pos]),
+                ])
         n_ctrl_sites = int(len(flex_pos))
 
     bess_c_rate = 1.0 / econ.bess_duration_h
@@ -671,6 +755,8 @@ def solve_v7_strategy(
         "qp_obj_wan": qp_obj_wan,
         "qp_notel_npv_mcny": qp_notel_npv_mcny,
         "investor_only": investor_only,
+        "max_bess_simul_mw": float(np.max(np.minimum(p_ch_out, p_dis_out))) if (has_bess and p_ch_out.size > 0) else 0.0,
+        "max_grid_simul_mw": float(np.max(np.minimum(np.maximum(np.asarray(p_grid_in_sub.value, dtype=float), 0.0), np.maximum(np.asarray(p_grid_out_sub.value, dtype=float), 0.0)))) if (p_grid_in_sub.value is not None and np.size(p_grid_in_sub.value) > 0) else 0.0,
         **dcf,
     }
     if return_arrays:
@@ -694,9 +780,9 @@ def solve_v7_strategy(
 
 def compute_primal_projection_bound(
     fb: FeederBenchmark,
-    econ: V7EconConfig,
+    econ: EconConfig,
     r_all: Dict,
-    z_rsc: ZoningPartitionV7,
+    z_rsc: ZoningPartition,
     base_pv_mw: Optional[np.ndarray] = None,
     target_pv_mw: Optional[np.ndarray] = None,
     v0_pu: Optional[float] = None,
@@ -915,7 +1001,7 @@ def compute_primal_projection_bound(
         if float(np.max(v_sq_pr[:, g_mask])) <= v_max_sq if np.any(g_mask) else True:
             base_fixed_g[g_mask] = np.maximum(base_pv[g_mask], np.minimum(pv_star[g_mask], target_pv[g_mask]))
             tgt_fixed_g[g_mask] = base_fixed_g[g_mask]
-        r_proj = solve_v7_strategy(
+        r_proj = solve_planning_strategy(
             fb, econ, "PrimalProj", m_mask, m_mask,
             v0_pu=v0, base_pv_mw=base_fixed_g, target_pv_mw=tgt_fixed_g,
             return_arrays=True,
@@ -928,7 +1014,7 @@ def compute_primal_projection_bound(
             upper_bound_mcny = max(0.0, (proj_obj_wan - r_all["qp_obj_wan"]) * af25 / 100.0)
         else:
             # Ultimate guaranteed feasible point: brownfield existing PV on G + managed optimal on M
-            r_bf_g = solve_v7_strategy(
+            r_bf_g = solve_planning_strategy(
                 fb, econ, "PrimalProjBF", m_mask, m_mask,
                 v0_pu=v0, base_pv_mw=base_pv, target_pv_mw=np.where(g_mask, base_pv, target_pv),
                 return_arrays=True,
@@ -955,7 +1041,7 @@ def compute_primal_projection_bound(
 
 def _sim_local_droop_120h(
     fb: FeederBenchmark,
-    econ: V7EconConfig,
+    econ: EconConfig,
     pv_cap: np.ndarray,
     v0_vec: np.ndarray,
     enable_voltwatt: bool = False,
@@ -1011,7 +1097,7 @@ def _sim_local_droop_120h(
 
 def solve_autonomous_local_droop(
     fb: FeederBenchmark,
-    econ: V7EconConfig,
+    econ: EconConfig,
     strategy_name: str,
     enable_voltwatt: bool = False,
     v0_pu: Optional[float] = None,
@@ -1026,14 +1112,14 @@ def solve_autonomous_local_droop(
     Zero-telemetry first-line baseline: IEEE 1547-2018 compliant autonomous local Volt-Var
     (or Volt-Var + Volt-Watt starting at V4), optionally combined with 2-step diurnal OLTC.
     Enforces the EXACT SAME deterministic planning voltage reserve `planning_margin_pu`
-    (defaulting to `fb.v_ldf_buffer_pu`, i.e., 4 mV on 12.66 kV / 2.5 mV on 20 kV) as the
+    (defaulting to `fb.v_ldf_buffer_pu`, i.e., 4 mp.u. on 12.66 kV / 2.5 mp.u. on 20 kV) as the
     QP strategies so no strategy receives extra voltage headroom.
     """
     t0 = time.perf_counter()
     v0 = fb.v0_pu if v0_pu is None else float(v0_pu)
     base_pv = fb.base_pv_mw if base_pv_mw is None else np.asarray(base_pv_mw, dtype=float)
     target_pv = fb.target_pv_mw if target_pv_mw is None else np.asarray(target_pv_mw, dtype=float)
-    bf_ref = compute_brownfield_reference_v7(fb, econ, v0_pu=v0, base_pv_mw=base_pv) if brownfield_ref is None else brownfield_ref
+    bf_ref = compute_brownfield_reference(fb, econ, v0_pu=v0, base_pv_mw=base_pv) if brownfield_ref is None else brownfield_ref
     v_plan_max = fb.v_max_pu - (fb.v_ldf_buffer_pu if planning_margin_pu is None else float(planning_margin_pu))
 
     T, N = fb.p_load_mw.shape
@@ -1142,22 +1228,23 @@ def solve_autonomous_local_droop(
 
 def solve_greedy_mincost_reconductoring(
     fb: FeederBenchmark,
-    econ: V7EconConfig,
+    econ: EconConfig,
     v0_pu: Optional[float] = None,
     brownfield_ref: Optional[Dict[str, float]] = None,
+    return_curve: bool = False,
 ) -> Dict:
     """
-    Greedy Minimum-Cost Targeted Bottleneck Segment Reconductoring baseline.
+    Fair Minimum-Cost Targeted Segment Reconductoring baseline..
     Ranks branches by prospective bottleneck leverage (cumulative unhosted downstream PV * r_j / L_j)
     and evaluates targeted subsets of size k in {0, 1, 2, 3, 4, 6, 8, 12} (plus the minimal thermal
     upgrade set if any branch is thermally binding), selecting the strictly NPV-optimal segment subset!
     """
     v0 = fb.v0_pu if v0_pu is None else float(v0_pu)
-    bf_ref = compute_brownfield_reference_v7(fb, econ, v0_pu=v0) if brownfield_ref is None else brownfield_ref
+    bf_ref = compute_brownfield_reference(fb, econ, v0_pu=v0) if brownfield_ref is None else brownfield_ref
     N = fb.model.n_non_slack
     zero_m = np.zeros(N, dtype=bool)
 
-    base_res = solve_v7_strategy(fb, econ, "Reconductoring-MinCost", zero_m, zero_m, v0_pu=v0, brownfield_ref=bf_ref)
+    base_res = solve_planning_strategy(fb, econ, "Reconductoring-MinCost", zero_m, zero_m, v0_pu=v0, brownfield_ref=bf_ref)
     if base_res["feasible"]:
         rem_pv = np.maximum(fb.target_pv_mw - base_res["pv_cap_mw"], 0.0)
         best = dict(base_res, n_recond_segments=0)
@@ -1174,26 +1261,110 @@ def solve_greedy_mincost_reconductoring(
     leverage = (dn_flow * fb.model.r_pu / np.maximum(fb.branch_length_km, 0.05)) + 10.0 * np.maximum(br_load_ratio - 0.90, 0.0)
     rank_idx = np.argsort(-leverage)
 
+    curve = []
+    if base_res["feasible"]:
+        curve.append({
+            "feeder": fb.short_name, "tariff": econ.tariff_mode, "k_seg": 0, "recond_km": 0.0,
+            "recond_capex_mcny": 0.0, "pv_new_mw": base_res["pv_new_mw"],
+            "comb_inc_npv_mcny": base_res["comb_inc_npv_mcny"], "feasible": True,
+        })
     for k in [1, 2, 3, 4, 6, 8, 12]:
         if k > N:
             continue
         upg = np.zeros(N, dtype=bool)
         upg[rank_idx[:k]] = True
-        cand = solve_v7_strategy(
+        cand = solve_planning_strategy(
             fb, econ, "Reconductoring-MinCost", zero_m, zero_m,
             recond_branch_mask=upg, v0_pu=v0, brownfield_ref=bf_ref,
         )
         if cand["feasible"]:
+            curve.append({
+                "feeder": fb.short_name, "tariff": econ.tariff_mode, "k_seg": k,
+                "recond_km": cand["recond_km"], "recond_capex_mcny": cand["dso_recond_pv_mcny"],
+                "pv_new_mw": cand["pv_new_mw"], "comb_inc_npv_mcny": cand["comb_inc_npv_mcny"],
+                "feasible": True,
+            })
             if (not best["feasible"]) or (cand["comb_inc_npv_mcny"] > best["comb_inc_npv_mcny"] + 1e-5):
                 best = dict(cand, n_recond_segments=k)
 
     if "n_recond_segments" not in best:
         best["n_recond_segments"] = 0
+    if return_curve:
+        best["recond_curve"] = curve
     return best
 
 
+def solve_rsc_t1floor_plus_doe(
+    fb: FeederBenchmark,
+    econ: EconConfig,
+    z_rsc: ZoningPartition,
+    v0_pu: Optional[float] = None,
+    brownfield_ref: Optional[Dict[str, float]] = None,
+) -> Dict:
+    """
+    Universal Tier-1 Grid-Code Floor + RSC Tier-2 Telemetry variant (`RSC-T1Floor+DOE`):
+      - Exempt zone G: zero RTU/SCADA telemetry, zero BESS, mandatory zero-cost IEEE 1547-2018
+        autonomous Local-VV+VW firmware (deadband up to V3 = 1.040 / 1.025 p.u.).
+      - Managed zone M: Tier-2 telemetered DOE + optimal BESS.
+    """
+    v0 = fb.v0_pu if v0_pu is None else float(v0_pu)
+    bf_ref = compute_brownfield_reference(fb, econ, v0_pu=v0) if brownfield_ref is None else brownfield_ref
+    r_oz = solve_planning_strategy(fb, econ, "RSC-T1Floor+DOE", z_rsc.managed_mask, z_rsc.managed_mask, v0_pu=v0, brownfield_ref=bf_ref)
+    if not r_oz["feasible"]:
+        return r_oz
+
+    T, N = fb.p_load_mw.shape
+    pv_cap = r_oz["pv_cap_mw"].copy()
+    p_pv = r_oz["p_pv_mw"].copy()
+    q_pv = r_oz["q_pv_mvar"].copy()
+    bess_e = r_oz["bess_e_mwh"].copy()
+    bess_p = bess_e / econ.bess_duration_h
+    p_ch = r_oz["p_ch_mw"].copy()
+    p_dis = r_oz["p_dis_mw"].copy()
+    v0_vec = r_oz["v0_vec"]
+    s_inv = pv_cap / econ.dc_ac_ratio
+    ac_prof = np.minimum(fb.pv_profile_pu, 1.0 / econ.dc_ac_ratio)
+    p_avail = np.outer(ac_prof, pv_cap)
+
+    g_app = np.where(z_rsc.green_mask & (fb.target_pv_mw > fb.base_pv_mw + 1e-6))[0]
+    if len(g_app) > 0:
+        v3, v4 = (1.040, 1.060) if fb.v_max_pu >= 1.06 else (1.025, 1.045)
+        vw1, vw2 = (1.060, 1.070) if fb.v_max_pu >= 1.06 else (1.045, 1.050)
+        q_max_g = econ.q_max_ratio * s_inv[g_app]
+        day_t = np.where(fb.pv_profile_pu > 1e-4)[0]
+        vm, _, _, _ = batched_exact_ac_pf(fb.model, v0, p_pv + p_dis - p_ch - fb.p_load_mw, q_pv - fb.q_load_mvar, v0_vec=v0_vec)
+        for _ in range(18):
+            vg = vm[np.ix_(day_t, g_app)]
+            fq = np.clip((vg - v3) / (v4 - v3), 0.0, 1.0)
+            q_tgt = -fq * q_max_g[None, :]
+            q_new = 0.35 * q_tgt + 0.65 * q_pv[np.ix_(day_t, g_app)]
+            q_pv[np.ix_(day_t, g_app)] = q_new
+            p_circ = np.sqrt(np.maximum(s_inv[g_app][None, :] ** 2 - q_new ** 2, 0.0))
+            fvw = np.clip((vg - vw1) / (vw2 - vw1), 0.0, 0.85)
+            p_tgt = np.minimum(p_avail[np.ix_(day_t, g_app)], (1.0 - fvw) * p_circ)
+            p_pv[np.ix_(day_t, g_app)] = 0.35 * p_tgt + 0.65 * p_pv[np.ix_(day_t, g_app)]
+            vm_n, _, _, _ = batched_exact_ac_pf(fb.model, v0, p_pv + p_dis - p_ch - fb.p_load_mw, q_pv - fb.q_load_mvar, v0_vec=v0_vec)
+            if float(np.max(np.abs(vm_n - vm))) < 1e-6:
+                vm = vm_n
+                break
+            vm = vm_n
+
+    dcf = _evaluate_stakeholder_dcf(
+        fb, econ, bf_ref, fb.model, v0, v0_vec, fb.base_pv_mw,
+        pv_cap, p_pv, q_pv, bess_e, bess_p, p_ch, p_dis,
+        n_ctrl_sites=int(r_oz["n_ctrl_sites"]),
+    )
+    out = dict(r_oz)
+    out.update(dcf)
+    out["strategy"] = "RSC-T1Floor+DOE"
+    out["p_pv_mw"] = p_pv
+    out["q_pv_mvar"] = q_pv
+    out["green_q_abs_mvarh"] = float(np.sum(np.repeat(fb.day_weights, 24)[:, None] * np.maximum(-q_pv[:, g_app], 0.0))) if len(g_app) > 0 else 0.0
+    return out
+
+
 def compute_telemetry_breakeven(
-    r_exempt: Dict, r_ref: Dict, econ: V7EconConfig
+    r_exempt: Dict, r_ref: Dict, econ: EconConfig
 ) -> float:
     """
     Break-even per-site telemetry capex c_tel* (kCNY/site, with 10%/yr O&M) above which
@@ -1208,46 +1379,16 @@ def compute_telemetry_breakeven(
 
 
 if __name__ == "__main__":
-    from feeders import build_feeder_ieee33, build_feeder_ieee69, build_feeder_oberrhein108
-
-    # First verify IEEE-33 U0=1.01 undervoltage fix (must have ac_min_v_pu >= 0.9300!)
-    fb33_101 = build_feeder_ieee33(1.01)
-    econ_w = V7EconConfig(bess_allin_cny_per_wh=1.30, tariff_mode="wholesale")
-    r_rig_101 = solve_v7_strategy(fb33_101, econ_w, "Rigid-1.01", np.zeros(32, dtype=bool), np.zeros(32, dtype=bool))
-    r_oz_101  = solve_v7_strategy(fb33_101, econ_w, "OptZ-1.01", compute_rsc_zoning_v7(fb33_101, du_coup_max_pu=0.004).managed_mask, compute_rsc_zoning_v7(fb33_101, du_coup_max_pu=0.004).managed_mask)
-    print(f"IEEE-33 U0=1.01 check: Rigid feas={r_rig_101['feasible']} (minV={r_rig_101.get('ac_min_v_pu', float('nan')):.5f}) | OptZ feas={r_oz_101['feasible']} (minV={r_oz_101.get('ac_min_v_pu', float('nan')):.5f})")
-
-    for tmode in ["wholesale", "uniform_retail"]:
-        print(f"\n================ TARIFF MODE: {tmode} (1.30 CNY/Wh) ================", flush=True)
-        econ = V7EconConfig(bess_allin_cny_per_wh=1.30, tariff_mode=tmode)
-        for bld in [build_feeder_ieee33, build_feeder_ieee69, build_feeder_oberrhein108]:
-            fb = bld(1.02)
+    for fname in ("IEEE-33", "IEEE-69", "Oberrhein-108"):
+        fb = build_calibrated_feeder(fname)
+        z = compute_rsc_zoning(fb, du_coup_max_pu=0.004)
+        for tm in ("wholesale", "uniform_retail"):
+            econ = EconConfig(bess_allin_cny_per_wh=1.30, tariff_mode=tm)
+            bf = compute_brownfield_reference(fb, econ)
             N = fb.model.n_non_slack
-            all_m, zero_m = np.ones(N, dtype=bool), np.zeros(N, dtype=bool)
-            z = compute_rsc_zoning_v7(fb, du_coup_max_pu=0.004)
-            bf = compute_brownfield_reference_v7(fb, econ)
-
-            r_all = solve_v7_strategy(fb, econ, "Opt-All", all_m, all_m, brownfield_ref=bf)
-            r_oz  = solve_v7_strategy(fb, econ, "Opt-Zonal", z.managed_mask, z.managed_mask, brownfield_ref=bf)
-            bnd   = compute_primal_projection_bound(fb, econ, r_all, z)
-            reg_qp = r_all["qp_notel_npv_mcny"] - r_oz["qp_notel_npv_mcny"]
-
-            r_lvv = solve_autonomous_local_droop(fb, econ, "Local-VV", enable_voltwatt=False, brownfield_ref=bf)
-            r_lvw = solve_autonomous_local_droop(fb, econ, "Local-VV+VW", enable_voltwatt=True, brownfield_ref=bf)
-            r_oltc = solve_v7_strategy(fb, econ, "OLTC-2step", zero_m, zero_m, allow_oltc=True, brownfield_ref=bf)
-            r_oltc_lvv = solve_autonomous_local_droop(fb, econ, "OLTC+Local-VV", enable_voltwatt=False, allow_oltc=True, brownfield_ref=bf)
-            z_oltc = compute_rsc_zoning_v7(fb, du_coup_max_pu=0.004, v0_pu=r_oltc["oltc_day_pu"])
-            r_oltc_rsc = solve_v7_strategy(fb, econ, "OLTC+RSC-Zonal", z_oltc.managed_mask, z_oltc.managed_mask, allow_oltc=True, brownfield_ref=bf)
-            r_rec = solve_greedy_mincost_reconductoring(fb, econ, brownfield_ref=bf)
-
-            r_inv_nomand = solve_v7_strategy(fb, econ, "Inv-NoMand", z.managed_mask, z.managed_mask, brownfield_ref=bf, investor_only=True)
-            r_inv_mz = solve_v7_strategy(fb, econ, "Inv-MandZ", z.managed_mask, z.managed_mask, mandate_new_ratio=np.where(z.managed_mask, 0.40, 0.0), brownfield_ref=bf, investor_only=True)
-            r_inv_cred = solve_v7_strategy(fb, econ, "Inv-Credit250", z.managed_mask, z.managed_mask, brownfield_ref=bf, investor_only=True, bess_credit_cny_per_kwh=np.where(z.managed_mask, 250.0, 0.0))
-
-            print(f"\n--- {fb.short_name} (RSC G_sites={int((z.green_mask & (fb.target_pv_mw>fb.base_pv_mw+1e-6)).sum())}, OLTC_day={r_oltc['oltc_day_pu']:.3f}, OLTC+RSC G_sites={int((z_oltc.green_mask & (fb.target_pv_mw>fb.base_pv_mw+1e-6)).sum())}) ---", flush=True)
-            print(f"  Prop1: Reg_QP={reg_qp:.4f} <= PrimalUp={bnd['primal_upper_bound_mcny']:.4f} (PASS={reg_qp <= bnd['primal_upper_bound_mcny']+1e-5}, CF={bnd['closed_form_feasible']}) | DualProxy={bnd['dual_first_order_proxy_mcny']:.4f}")
-            for rr in [r_lvv, r_lvw, r_oltc, r_oltc_lvv, r_oltc_rsc, r_rec, r_oz, r_all, r_inv_nomand, r_inv_mz, r_inv_cred]:
-                if rr["feasible"]:
-                    print(f"  {rr['strategy']:22s} | PV={rr['pv_new_mw']:5.2f} | BESS={rr['bess_total_mwh']:5.2f} | Ctrl={rr['n_ctrl_sites']:2d} | Inv={rr['inc_inv_npv_mcny']:6.2f} | DSO={rr['dso_npv_mcny']:+6.2f} | Comb={rr['comb_inc_npv_mcny']:6.2f} | U=[{rr['ac_min_v_pu']:.4f},{rr['ac_max_v_pu']:.4f}] | km={rr['recond_km']:.2f}")
-            print(f"  c_tel* (OptZ vs OptAll): {compute_telemetry_breakeven(r_oz, r_all, econ):.1f} kCNY/site | c_tel* (Local-VV vs OptZ): {compute_telemetry_breakeven(r_lvv, r_oz, econ):.1f} kCNY/site", flush=True)
-
+            r_rig = solve_planning_strategy(fb, econ, "Rigid", np.zeros(N, dtype=bool), np.zeros(N, dtype=bool), brownfield_ref=bf)
+            r_oz = solve_planning_strategy(fb, econ, "Opt-Zonal", z.managed_mask, z.managed_mask, brownfield_ref=bf)
+            r_new = solve_planning_strategy(fb, econ, "Opt-Zonal-NewOnly", z.managed_mask, z.managed_mask, brownfield_ref=bf, new_pv_only_ctrl=True)
+            r_t1f = solve_rsc_t1floor_plus_doe(fb, econ, z, brownfield_ref=bf)
+            r_t01 = solve_autonomous_local_droop(fb, econ, "RSC-T0+T1", enable_voltwatt=True, brownfield_ref=bf, flex_mask=z.managed_mask)
+            print(f"{fname:13s} {tm:14s} | Rigid={r_rig.get('comb_inc_npv_mcny',float('nan')):5.2f}(ok={r_rig['feasible']}) | OptZ={r_oz['comb_inc_npv_mcny']:5.2f}(B={r_oz['bess_total_mwh']:4.2f},simB={r_oz['max_bess_simul_mw']:.1e},simG={r_oz['max_grid_simul_mw']:.1e}) | NewOnly={r_new['comb_inc_npv_mcny']:5.2f} | T1Fl+DOE={r_t1f['comb_inc_npv_mcny']:5.2f}(Gq={r_t1f['green_q_abs_mvarh']:.1f}) | T0+T1={r_t01['comb_inc_npv_mcny']:5.2f}")

@@ -3,8 +3,8 @@ Single-Command Reproducibility Driver for:
 "Ex-Ante Sensitivity-Cutset Zoning for Storage and Control Eligibility in Radial Distribution Feeders"
 
 Usage:
-  python reproduce_all.py                # Fast forensic audit + regenerate all 6 figures & 15 LaTeX tables from frozen results/
-  python reproduce_all.py --full-rerun   # Re-run all 3-feeder QPs, Oracle, Reconfig, 450-draw MC, stochastic & 5-yr ERA5 audits from scratch
+  python reproduce_all.py                # Regenerate all 6 figures & 18 LaTeX tables from results/ and run forensic audit
+  python reproduce_all.py --full-rerun   # Re-run all 3-feeder QPs, Oracle, Reconfig, 450-draw MC, stochastic & 5-yr ERA5 audits
 """
 
 import argparse
@@ -23,7 +23,11 @@ def _run(cmd, env=None):
 
 def main():
     ap = argparse.ArgumentParser(description="Reproduce manuscript tables, figures, and forensic audits.")
-    ap.add_argument("--full-rerun", action="store_true", help="Re-execute all optimizations, Oracle, 450-draw MC, stochastic, and 5-yr ERA5 audits.")
+    ap.add_argument(
+        "--full-rerun",
+        action="store_true",
+        help="Re-execute all optimizations, 174-state Oracle, 450-draw MC, unclamped stochastic, and 5-yr ERA5 audits.",
+    )
     ap.add_argument("--workers", type=int, default=4, help="Parallel worker processes for Monte Carlo runs.")
     args = ap.parse_args()
 

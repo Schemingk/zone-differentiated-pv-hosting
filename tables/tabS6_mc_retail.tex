@@ -1,38 +1,38 @@
 \begin{table}[!htbp]
 \centering
-\caption{Paired 150-run randomized brownfield and pending-queue Monte Carlo benchmark under Uniform Retail TOU (50 draws/feeder, 1.30~CNY/Wh).}
+\caption{Paired 150-run randomized brownfield and pending-queue Monte Carlo benchmark under Uniform Retail TOU ($50$ draws/feeder, $1.30$~CNY/Wh).}
 \label{tab:s6_mc_retail}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{llccccccc}
 \toprule
-Feeder & Zoning Method & Contig.\ (\%) & Peel (\%) & Exempt (\%) & Med.\ Regret M (\%) & Med.\ NetGain (M) & Prop.\ 1 Up.\ (M) & Pass \\
+Feeder & Zoning Method & Feas.\ ($n/N$) & Exempt (\%) & Med.\ NetGain (M) & $\mathrm{P}_5$ NetGain (M) & $\mathrm{CVaR}_5$ NetGain (M) & CF\% / Tightness & $|\mathcal{R}^{\mathrm{AC}}\!-\!\mathcal{R}^{\mathrm{QP}}|$ \\
 \midrule
-IEEE-33 & \textbf{RSC ($\Delta U_c=4$~mV)} & 100 & 50 & 18.8 & 0.052 (0.39\%) & +0.092 & 0.105 & 50/50 \\
- & RSC ($\Delta U_c=8$~mV) & 100 & 30 & 26.8 & 0.108 (0.63\%) & +0.100 & 0.192 & 50/50 \\
- & RSC (No-Peel) & 100 & 0 & 36.9 & 0.159 (0.99\%) & +0.065 & 0.248 & 50/50 \\
- & $U^{\mathrm{prosp}}$-Thresh & 98 & 0 & 38.7 & 0.174 (1.14\%) & +0.100 & -- & -- \\
- & $k$-Means($U^{\mathrm{prosp}}$) & 94 & 0 & 27.5 & 0.109 (0.69\%) & +0.079 & -- & -- \\
- & Modularity \cite{chai2018tpwrs} & 78 & 0 & 37.5 & 0.156 (0.88\%) & +0.100 & -- & -- \\
- & Spectral \cite{sanchezgarcia2014tpwrs} & 84 & 0 & 35.5 & 0.140 (0.87\%) & +0.094 & -- & -- \\
- & $U^{\mathrm{base}}$ (Queue-Blind) & 100 & 0 & 85.7 & 1.443 (8.91\%) & -0.663 & -- & -- \\
+IEEE-33 & \textbf{RSC ($\Delta U_c=4$~mp.u.)} & 50/50 & 18.8 & +0.057 & -0.027 & -0.211 & 96\% / 1.02$\times$ & 0.0598 \\
+ & RSC ($\Delta U_c=8$~mp.u.) & 50/50 & 30.4 & +0.072 & -0.067 & -0.226 & 94\% / 1.04$\times$ & 0.0787 \\
+ & RSC (No-Peel) & 50/50 & 62.0 & -0.293 & -0.656 & -0.703 & 94\% / 1.07$\times$ & 0.1295 \\
+ & $U^{\mathrm{prosp}}$-Thresh & 50/50 & 62.0 & -0.293 & -0.656 & -0.703 & -- & 0.1295 \\
+ & $k$-Means($U^{\mathrm{prosp}}$) & 50/50 & 28.6 & +0.000 & -0.540 & -0.566 & -- & 0.0797 \\
+ & Modularity \cite{chai2018tpwrs} & 50/50 & 58.9 & -0.239 & -0.596 & -0.666 & -- & 0.1206 \\
+ & Spectral \cite{sanchezgarcia2014tpwrs} & 50/50 & 42.7 & -0.148 & -0.540 & -0.590 & -- & 0.1038 \\
+ & $U^{\mathrm{base}}$ (Queue-Blind) & 50/50 & 100.0 & -1.656 & -4.637 & -5.457 & -- & 0.3720 \\
 \midrule
-IEEE-69 & \textbf{RSC ($\Delta U_c=4$~mV)} & 100 & 60 & 41.2 & 0.026 (0.37\%) & +0.322 & 0.059 & 47/47 \\
- & RSC ($\Delta U_c=8$~mV) & 100 & 33 & 50.0 & 0.055 (0.91\%) & +0.380 & 0.105 & 46/46 \\
- & RSC (No-Peel) & 100 & 0 & 55.1 & 0.085 (1.24\%) & +0.416 & 0.141 & 46/46 \\
- & $U^{\mathrm{prosp}}$-Thresh & 100 & 0 & 62.5 & 0.106 (1.80\%) & +0.439 & -- & -- \\
- & $k$-Means($U^{\mathrm{prosp}}$) & 94 & 0 & 37.5 & 0.003 (0.04\%) & +0.233 & -- & -- \\
- & Modularity \cite{chai2018tpwrs} & 65 & 0 & 52.9 & 0.050 (0.85\%) & +0.429 & -- & -- \\
- & Spectral \cite{sanchezgarcia2014tpwrs} & 100 & 0 & 41.7 & 0.014 (0.23\%) & +0.370 & -- & -- \\
- & $U^{\mathrm{base}}$ (Queue-Blind) & 100 & 0 & 81.7 & 0.203 (3.10\%) & +0.480 & -- & -- \\
+IEEE-69 & \textbf{RSC ($\Delta U_c=4$~mp.u.)} & 50/50 & 44.1 & +0.283 & -0.065 & -0.422 & 78\% / 1.02$\times$ & 0.0304 \\
+ & RSC ($\Delta U_c=8$~mp.u.) & 50/50 & 56.7 & +0.290 & -0.081 & -0.688 & 78\% / 1.03$\times$ & 0.0418 \\
+ & RSC (No-Peel) & 50/50 & 72.1 & +0.256 & -0.104 & -0.903 & 76\% / 1.05$\times$ & 0.0426 \\
+ & $U^{\mathrm{prosp}}$-Thresh & 50/50 & 73.5 & +0.265 & -0.104 & -0.903 & -- & 0.0498 \\
+ & $k$-Means($U^{\mathrm{prosp}}$) & 50/50 & 51.7 & +0.225 & -0.213 & -0.314 & -- & 0.0240 \\
+ & Modularity \cite{chai2018tpwrs} & 50/50 & 64.7 & +0.271 & -0.104 & -0.903 & -- & 0.0423 \\
+ & Spectral \cite{sanchezgarcia2014tpwrs} & 50/50 & 68.6 & +0.240 & -0.145 & -0.712 & -- & 0.0341 \\
+ & $U^{\mathrm{base}}$ (Queue-Blind) & 50/50 & 100.0 & +0.096 & -0.694 & -1.721 & -- & 0.1433 \\
 \midrule
-Oberrhein-108 & \textbf{RSC ($\Delta U_c=4$~mV)} & 100 & 76 & 25.0 & 0.183 (0.34\%) & +0.134 & 0.393 & 50/50 \\
- & RSC ($\Delta U_c=8$~mV) & 100 & 36 & 40.5 & 0.447 (0.75\%) & +0.141 & 0.829 & 50/50 \\
- & RSC (No-Peel) & 100 & 0 & 46.3 & 0.541 (0.98\%) & +0.119 & 1.046 & 50/50 \\
- & $U^{\mathrm{prosp}}$-Thresh & 100 & 0 & 48.9 & 0.580 (1.05\%) & +0.126 & -- & -- \\
- & $k$-Means($U^{\mathrm{prosp}}$) & 86 & 0 & 6.5 & 0.041 (0.09\%) & +0.000 & -- & -- \\
- & Modularity \cite{chai2018tpwrs} & 100 & 0 & 45.9 & 0.556 (0.98\%) & +0.107 & -- & -- \\
- & Spectral \cite{sanchezgarcia2014tpwrs} & 62 & 0 & 31.5 & 0.397 (0.69\%) & +0.071 & -- & -- \\
- & $U^{\mathrm{base}}$ (Queue-Blind) & 100 & 0 & 100.0 & 2.358 (4.11\%) & -1.008 & -- & -- \\
+Oberrhein-108 & \textbf{RSC ($\Delta U_c=4$~mp.u.)} & 50/50 & 46.8 & +0.214 & -0.139 & -0.213 & 88\% / 1.01$\times$ & 0.0848 \\
+ & RSC ($\Delta U_c=8$~mp.u.) & 50/50 & 60.6 & +0.248 & -0.175 & -0.263 & 86\% / 1.01$\times$ & 0.1272 \\
+ & RSC (No-Peel) & 50/50 & 81.1 & +0.242 & -0.175 & -0.263 & 84\% / 1.00$\times$ & 0.1752 \\
+ & $U^{\mathrm{prosp}}$-Thresh & 50/50 & 81.1 & +0.242 & -0.126 & -0.245 & -- & 0.1752 \\
+ & $k$-Means($U^{\mathrm{prosp}}$) & 50/50 & 65.6 & +0.190 & -0.115 & -0.181 & -- & 0.1242 \\
+ & Modularity \cite{chai2018tpwrs} & 50/50 & 76.4 & +0.228 & -0.155 & -0.276 & -- & 0.1715 \\
+ & Spectral \cite{sanchezgarcia2014tpwrs} & 50/50 & 65.6 & +0.230 & -0.125 & -0.191 & -- & 0.1511 \\
+ & $U^{\mathrm{base}}$ (Queue-Blind) & 50/50 & 100.0 & +0.076 & -2.413 & -2.917 & -- & 0.5212 \\
 \bottomrule
 \end{tabular}}
 \end{table}
