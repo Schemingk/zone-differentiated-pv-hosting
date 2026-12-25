@@ -1,0 +1,35 @@
+\begin{table}[!t]
+\centering
+\caption{Principal nomenclature used throughout the paper.}
+\label{tab:nomenclature}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{p{1.8cm} p{6.2cm}}
+\toprule
+Symbol & Definition \\
+\midrule
+\multicolumn{2}{l}{\textit{Sets and Network Topology}} \\
+$\mathcal{N}, \mathcal{A}$ & Non-slack buses ($|\mathcal{N}|=N$) and applicant sites ($\mathcal{A}\subseteq\mathcal{N}$) \\
+$\mathcal{G}, \mathcal{M}$ & Stiff-Exempt zone ($\mathcal{G}$) and Managed zone ($\mathcal{M}=\mathcal{N}\setminus\mathcal{G}$) \\
+$\mathcal{K}, \mathcal{T}_k$ & Cutset roots $k\in\mathcal{M}$ with $p(k)\in\mathcal{G}$; radial subtree rooted at $k$ \\
+$\mathbf{R}, \mathbf{X}, \mathbf{B}$ & Path resistance/reactance matrices ($R_{ij}=\sum_{e\in\mathcal{P}_i\cap\mathcal{P}_j} r_e$) and incidence \\
+\addlinespace[2pt]
+\multicolumn{2}{l}{\textit{Parameters and Thresholds}} \\
+$U_0, U_{\min}, U_{\max}$ & Substation setpoint and statutory voltage limits (p.u.) \\
+$U_i^{\mathrm{base}}, U_i^{\mathrm{prosp}}$ & Worst-hour brownfield and unmitigated prospective AC voltage (p.u.) \\
+$\Delta U_m, \Delta U_c^{\max}$ & Prospective voltage safety margin (10~mV) and coupling cap (4~mV) \\
+$\tau_{\mathrm{th}}, \bar{S}_e$ & Prospective thermal trigger ($0.95$) and branch thermal rating (MVA) \\
+$C_j^{\mathrm{base}}, C_j^{\mathrm{tgt}}$ & Existing brownfield and total target (existing+pending) PV (MW$_{\mathrm{dc}}$) \\
+$c_{\mathrm{tel}}, c_{\mathrm{tel}}^*$ & Per-site telemetry capex (25~kCNY; 10\%/yr O\&M) and break-even capex \\
+$\pi_{t,j}^{\mathrm{buy}}, \pi_{t,j}^{\mathrm{sell}}$ & Hourly import and export tariffs (CNY/kWh; Wholesale or Retail TOU) \\
+\addlinespace[2pt]
+\multicolumn{2}{l}{\textit{Decision Variables and Performance Metrics}} \\
+$C_j, E_j, P_j^B$ & Installed PV capacity (MW$_{\mathrm{dc}}$), BESS energy (MWh), power (MW) \\
+$P_{t,j}^{\mathrm{PV}}, Q_{t,j}$ & Dispatched active PV (MW) and inverter reactive output (Mvar) \\
+$P_{t,j}^{\mathrm{ch}}, P_{t,j}^{\mathrm{dis}}, \mathrm{SoC}_{t,j}$ & BESS charge/discharge power (MW) and stored energy (MWh) \\
+$\mathcal{R}^{\mathrm{QP}}(\mathcal{G}), \overline{\mathcal{R}}(\mathcal{G})$ & Exact QP operational regret and Prop.\ 1 primal-projection upper bound \\
+$\mathrm{VVP}, \mathrm{CVaR}_{95}$ & Voltage violation probability (\%) and exact top-5\% tail overshoot (mV) \\
+\bottomrule
+\end{tabular}
+\end{table}

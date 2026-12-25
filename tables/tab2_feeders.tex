@@ -1,0 +1,21 @@
+\begin{table*}[!t]
+\centering
+\caption{Benchmark radial feeder characteristics, ex-ante RSC zoning outputs ($\Delta U_m=10$~mV, $\Delta U_c^{\max}=4$~mV), and full pipeline computation times.}
+\label{tab:feeders}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{lccccccc}
+\toprule
+Feeder (Voltage) & Buses / km & Load / Sub.\ (MW/MVA) & Exist.\ / Pend.\ PV (MW) & $U$ Band (p.u.) & Exempt $\mathcal{G}$ (Bus / Site) & Peeled / Coup.\ (mV) & Zoning / QP (ms) \\
+\midrule
+IEEE-33 (12.66~kV) & 33 / 51.6 & 3.71 / 6.3 & 3.85 (13) / 4.35 (13) & [0.93, 1.07] & 9 / 2 of 13 & 2 / 1.81 & 1.1 / 3982 \\
+IEEE-69 (12.66~kV) & 69 / 55.0 & 3.80 / 6.3 & 4.55 (14) / 3.65 (14) & [0.93, 1.07] & 37 / 2 of 14 & 7 / 0.99 & 2.0 / 7451 \\
+Oberrhein-108 (20~kV) & 108 / 63.8 & 21.96 / 25.0 & 12.17 (93) / 19.97 (24) & [0.95, 1.05] & 72 / 10 of 24 & 0 / 1.61 & 1.2 / 12636 \\
+\bottomrule
+\end{tabular}
+\begin{minipage}{\textwidth}
+\vspace{2pt}\footnotesize
+\textit{Notes:} Numbers in parentheses denote existing PV buses and pending applicant sites, respectively. Oberrhein-108 is Substation~319's 108-bus radial subnetwork extracted from the generic synthetic German MV benchmark \texttt{mv\_oberrhein} in pandapower \cite{thurner2018pandapower}, retaining all 107 utility lines, 86 loads (21.96~MW active peak), and 93 brownfield DERs (12.17~MW) plus 24 added pending PV applications (detailed per bus in Supplement Table~S1); its prospective thermal screen triggers on 1~branch ($\tau_{\mathrm{th}}=0.95$). Cutset cardinality $|\mathcal{K}|$ is 2 (IEEE-33), 4 (IEEE-69), 1 (Oberrhein-108). Runtime column reports prospective AC-PF + RSC zoning (ms) alongside downstream 120-h convex QP solve time (ms, Clarabel single-thread).
+\end{minipage}
+\end{table*}

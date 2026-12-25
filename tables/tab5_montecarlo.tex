@@ -1,0 +1,44 @@
+\begin{table*}[!t]
+\centering
+\caption{300-run randomized brownfield and pending-queue Monte Carlo benchmark (100 draws/feeder, Wholesale-Only, 1.30~CNY/Wh): peeling ablation, same-information partitioning comparators, and Proposition~1 bound audit.}
+\label{tab:montecarlo}
+\scriptsize
+\setlength{\tabcolsep}{3.3pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{llccccccc}
+\toprule
+Feeder & Zoning Method & Contig.\ (\%) & Peel (\%) & Exempt (\%) & Med.\ Regret M (\%) & Med.\ NetGain (M) & Prop.\ 1 Up.\ (M) & Pass \\
+\midrule
+IEEE-33 & \textbf{RSC ($\Delta U_c=4$~mV)} & 100 & 52 & 20.0 & 0.017 (0.26\%) & \textbf{+0.116} & 0.022 & 98/98 \\
+ & RSC ($\Delta U_c=8$~mV) & 100 & 32 & 27.2 & 0.044 (0.69\%) & +0.146 & 0.058 & 98/98 \\
+ & RSC (No-Peel) & 100 & 0 & 35.5 & 0.070 (1.05\%) & +0.132 & 0.082 & 98/98 \\
+ & $U^{\mathrm{prosp}}$-Thresh & 99 & 0 & 38.5 & 0.087 (1.48\%) & +0.159 & -- & -- \\
+ & $k$-Means($U^{\mathrm{prosp}}$) & 93 & 0 & 25.0 & 0.057 (0.76\%) & +0.109 & -- & -- \\
+ & Modularity \cite{chai2018tpwrs} & 81 & 0 & 36.0 & 0.069 (1.04\%) & +0.149 & -- & -- \\
+ & Spectral \cite{sanchezgarcia2014tpwrs} & 85 & 0 & 33.3 & 0.062 (1.04\%) & +0.148 & -- & -- \\
+ & $U^{\mathrm{base}}$ (Queue-Blind) & 100 & 0 & 83.3 & 1.207 (19.23\%) & -0.584 & -- & -- \\
+\midrule
+IEEE-69 & \textbf{RSC ($\Delta U_c=4$~mV)} & 100 & 58 & 41.2 & 0.018 (0.43\%) & \textbf{+0.282} & 0.022 & 94/94 \\
+ & RSC ($\Delta U_c=8$~mV) & 100 & 28 & 52.9 & 0.050 (1.07\%) & +0.365 & 0.052 & 93/93 \\
+ & RSC (No-Peel) & 100 & 0 & 58.3 & 0.059 (1.15\%) & +0.365 & 0.061 & 93/93 \\
+ & $U^{\mathrm{prosp}}$-Thresh & 100 & 0 & 64.7 & 0.111 (2.38\%) & +0.377 & -- & -- \\
+ & $k$-Means($U^{\mathrm{prosp}}$) & 94 & 0 & 37.5 & 0.003 (0.07\%) & +0.169 & -- & -- \\
+ & Modularity \cite{chai2018tpwrs} & 61 & 0 & 58.3 & 0.059 (1.31\%) & +0.346 & -- & -- \\
+ & Spectral \cite{sanchezgarcia2014tpwrs} & 99 & 0 & 42.5 & 0.014 (0.30\%) & +0.308 & -- & -- \\
+ & $U^{\mathrm{base}}$ (Queue-Blind) & 100 & 0 & 83.3 & 0.352 (7.82\%) & +0.308 & -- & -- \\
+\midrule
+Oberrhein-108 & \textbf{RSC ($\Delta U_c=4$~mV)} & 100 & 70 & 25.5 & 0.013 (0.04\%) & \textbf{+0.340} & 0.025 & 100/100 \\
+ & RSC ($\Delta U_c=8$~mV) & 100 & 36 & 42.1 & 0.066 (0.19\%) & +0.510 & 0.078 & 100/100 \\
+ & RSC (No-Peel) & 100 & 0 & 54.4 & 0.128 (0.42\%) & +0.582 & 0.152 & 100/100 \\
+ & $U^{\mathrm{prosp}}$-Thresh & 100 & 0 & 55.0 & 0.163 (0.46\%) & +0.588 & -- & -- \\
+ & $k$-Means($U^{\mathrm{prosp}}$) & 88 & 0 & 14.9 & 0.017 (0.04\%) & +0.162 & -- & -- \\
+ & Modularity \cite{chai2018tpwrs} & 100 & 0 & 50.9 & 0.157 (0.44\%) & +0.524 & -- & -- \\
+ & Spectral \cite{sanchezgarcia2014tpwrs} & 63 & 0 & 35.9 & 0.061 (0.19\%) & +0.427 & -- & -- \\
+ & $U^{\mathrm{base}}$ (Queue-Blind) & 99 & 0 & 100.0 & 1.963 (6.22\%) & -0.548 & -- & -- \\
+\bottomrule
+\end{tabular}
+\begin{minipage}{\textwidth}
+\vspace{2pt}\footnotesize
+\textit{Notes:} Percentage operational regret is normalized by each draw's exact no-telemetry Opt-All Combined $\Delta$NPV (median denominators: IEEE-33: 5.94~M, IEEE-69: 4.85~M, Oberrhein-108: 33.12~M). NetGain $=$ Combined $\Delta$NPV(Method) $-$ Combined $\Delta$NPV(Opt-All) after telemetry costs (25~kCNY/site + 10\%/yr O\&M). All comparators except $U^{\mathrm{base}}$ (Queue-Blind) receive the exact same prospective voltage vector $U^{\mathrm{prosp}}$ and threshold $U_{\max}-10$~mV. Proposition~1 primal-projection upper bound holds with zero violations across all 874/874 feasible root-connected RSC evaluations. A paired 150-draw Uniform Retail TOU MC audit confirms identical structural rankings and 439/439 Proposition~1 pass rate (Supplement Table~S5).
+\end{minipage}
+\end{table*}

@@ -1,109 +1,145 @@
-\documentclass[11pt,a4paper]{article}
-\usepackage[margin=2.2cm]{geometry}
+\documentclass[preprint,11pt]{elsarticle}
+
 \usepackage{amsmath,amssymb,amsthm}
-\usepackage{booktabs,multirow}
-\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{geometry}
+\geometry{margin=0.65in}
 \usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{longtable}
 \usepackage{xcolor}
 
-\title{\textbf{Supplementary Material}\\[4pt]
-\large Ex-Ante Sensitivity-Cutset Zoning for Storage and Control Eligibility in Radial Distribution Feeders}
-\author{Fengrong Gu\\
-\small School of Electrical and Electronic Engineering, Nanyang Technological University, Singapore\\
-\small \texttt{fengrong.gu@e.ntu.edu.sg}}
-\date{}
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\theequation}{S\arabic{equation}}
+
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+
+\journal{Electric Power Systems Research}
 
 \begin{document}
-\maketitle
 
-\section*{S1. Complete Multi-Period Convex QP Planning Formulation}
+\begin{frontmatter}
+\title{Supplementary Material: Ex-Ante Sensitivity-Cutset Zoning for Storage and Control Eligibility in Radial Distribution Feeders}
+\author{Fengrong Gu}
+\affiliation{organization={School of Electrical and Electronic Engineering, Nanyang Technological University},
+            city={Singapore},
+            postcode={639798},
+            country={Singapore}}
+\begin{abstract}
+This Supplementary Material provides complete mathematical derivations, network and economic parameter inventories, Monte Carlo scenario generator specifications, ablation tables, exhaustive Oracle benchmarks, switching-reconfiguration sensitivity results, telemetry cost breakdowns, and historical ERA5 meteorological dataset documentation supporting full reproducibility of the main article.
+\end{abstract}
+\end{frontmatter}
 
-Let $\mathcal{N} = \{1,\dots,N\}$ denote the non-slack buses of a radial distribution tree $\mathcal{T}=(\{0\}\cup\mathcal{N},\mathcal{E})$ rooted at substation bus $0$, where each branch $j \in \mathcal{E}$ uniquely terminates at child bus $j$ with parent $p(j)$, impedance $r_j + \mathrm{j}x_j$ (p.u. on $S_{\mathrm{base}}=1$~MVA), and thermal rating $S_j^{\max}$ (MVA). Let $B \in \{0,1\}^{N \times N}$ be the radial path incidence matrix ($B_{ij}=1$ iff branch $i$ lies on the unique path $0 \to j$), $M = B^{-1}$ the sparse tree incidence matrix ($\le 2N$ nonzeros), and $R = B^\top \operatorname{diag}(r) B$, $X = B^\top \operatorname{diag}(x) B$. Let $t \in \mathcal{T}_H = \{1,\dots,120\}$ index five 24-h representative days ($d \in \{1,\dots,5\}$) with daily weights $w_d$ summing to $365$ days/yr and hourly weights $w_t = w_{d(t)}$.
+\section{Complete Proofs of Lemma~1, Proposition~1, and Optional Reactive-Deficit Sub-Tier}
+\label{sec:s1_proofs}
 
-\paragraph{Applicant vs.\ Legacy Brownfield Sets.}
-Let $\mathcal{A} = \{j \in \mathcal{N} : C_j^{\mathrm{target}} > C_j^{\mathrm{exist}}\}$ be the set of new interconnection applicant buses and $\mathcal{L} = \{j \in \mathcal{N} : C_j^{\mathrm{exist}} > 0,\, C_j^{\mathrm{target}} = C_j^{\mathrm{exist}}\}$ the unchanged legacy background DER buses. Under realistic inverter sizing $\rho_{\mathrm{DC/AC}} = 1.20$, the physical AC-clipped profile is $\tilde{\gamma}_t = \min(\gamma_t^{\mathrm{PV}},\, 1/\rho_{\mathrm{DC/AC}})$, where $\gamma_t^{\mathrm{PV}} \in [0,1]$ is normalized DC PV availability. Legacy background buses inject fixed unity-PF active power $P_{t,j}^{\mathrm{bg}} = \tilde{\gamma}_t C_j^{\mathrm{exist}}$ ($j \in \mathcal{L}$).
-
-\paragraph{Decision Variables.}
-For applicant buses $j \in \mathcal{A}$: hosted PV capacity $C_j^{\mathrm{PV}} \in [C_j^{\mathrm{exist}}, C_j^{\mathrm{target}}]$, active/reactive dispatch $P_{t,j}^{\mathrm{PV}} \ge 0$, $Q_{t,j}^{\mathrm{PV}}$, grid import/export $P_{t,j}^{\mathrm{in}}, P_{t,j}^{\mathrm{out}} \ge 0$. For BESS-eligible buses $j \in \mathcal{B} \subseteq \mathcal{A}$: energy capacity $E_j^{\mathrm{BESS}} \ge 0$, power rating $P_j^{\mathrm{BESS}} = E_j^{\mathrm{BESS}} / h_{\mathrm{dur}}$ ($h_{\mathrm{dur}}=2$~h baseline), charge/discharge $P_{t,j}^{\mathrm{ch}}, P_{t,j}^{\mathrm{dis}} \ge 0$, and state of charge $\mathrm{SOC}_{t,j}$. Network variables: branch flows $P_{t,j}^{\mathrm{br}}, Q_{t,j}^{\mathrm{br}}$ and squared voltages $v_{t,j} = U_{t,j}^2$ for all $j \in \mathcal{N}$.
-
-\paragraph{Inverter Capability (Vertex-Exact Inner Secants).}
-On rigid buses $j \in \mathcal{A} \setminus \mathcal{F}$, $P_{t,j}^{\mathrm{PV}} = \tilde{\gamma}_t C_j^{\mathrm{PV}}$ and $Q_{t,j}^{\mathrm{PV}} = 0$. On flexible buses $j \in \mathcal{F}$, inverter nameplate $S_j^{\mathrm{inv}} = C_j^{\mathrm{PV}} / \rho_{\mathrm{DC/AC}}$, $|Q_{t,j}^{\mathrm{PV}}| \le 0.44\,S_j^{\mathrm{inv}}$ during daytime ($\gamma_t^{\mathrm{PV}} > 0$, else $Q_{t,j}^{\mathrm{PV}}=0$), and the circle $(P_{t,j}^{\mathrm{PV}})^2 + (Q_{t,j}^{\mathrm{PV}})^2 \le (S_j^{\mathrm{inv}})^2$ is strictly inner-approximated by two symmetric secant chords passing through $(1,0)$, $(\sqrt{1-0.22^2},\pm 0.22)$, and $(\sqrt{1-0.44^2},\pm 0.44)$:
-\begin{align}
-P_{t,j}^{\mathrm{PV}} \pm 0.111364\, Q_{t,j}^{\mathrm{PV}} &\le S_j^{\mathrm{inv}}, \label{eq:s_chord1}\\
-P_{t,j}^{\mathrm{PV}} \pm 0.352282\, Q_{t,j}^{\mathrm{PV}} &\le 1.053002\, S_j^{\mathrm{inv}}. \label{eq:s_chord2}
-\end{align}
-Equations \eqref{eq:s_chord1}--\eqref{eq:s_chord2} achieve exact $P_{t,j}^{\mathrm{PV}} = 1.000\,S_j^{\mathrm{inv}}$ at $Q_{t,j}^{\mathrm{PV}} = 0$, eliminating artificial clipping bias between flexible and rigid inverters. Per-site discretionary curtailment is capped at $\delta_{\mathrm{curt}} = 5\%$ of AC-available energy:
+\subsection{Lemma~1: Radial Cutset Uniform Coupling}
+Let $\mathcal{T}=(\{0\}\cup\mathcal{N},\mathcal{E})$ be a balanced radial distribution tree rooted at substation slack bus $0$, where $\mathcal{P}_i\subseteq\mathcal{E}$ denotes the unique path from bus $0$ to bus $i\in\mathcal{N}$. Under LinDistFlow \cite{farivar2013bfm}, the squared-voltage sensitivity matrices have entries
 \begin{equation}
-\sum_{t \in \mathcal{T}_H} w_t P_{t,j}^{\mathrm{PV}} \ge (1 - \delta_{\mathrm{curt}})\sum_{t \in \mathcal{T}_H} w_t \tilde{\gamma}_t C_j^{\mathrm{PV}}, \qquad \forall j \in \mathcal{F}.
+R_{ij} = \sum_{e \in \mathcal{P}_i \cap \mathcal{P}_j} r_e, \qquad
+X_{ij} = \sum_{e \in \mathcal{P}_i \cap \mathcal{P}_j} x_e,
 \end{equation}
+with $r_e, x_e > 0$ for all $e\in\mathcal{E}$. Suppose $\mathcal{G}\subseteq\mathcal{N}$ is a root-connected exempt zone (i.e., for every $j\in\mathcal{G}$, the entire path from $0$ to $j$ lies inside $\{0\}\cup\mathcal{G}$) and $\mathcal{M}=\mathcal{N}\setminus\mathcal{G}$. Define the cutset root set
+\begin{equation}
+\mathcal{K} = \{k \in \mathcal{M} : p(k) \in \{0\} \cup \mathcal{G}\},
+\end{equation}
+where $p(k)$ is the parent of bus $k$, and let $\mathcal{T}_k\subseteq\mathcal{M}$ denote the maximal radial subtree rooted at $k\in\mathcal{K}$.
 
-\paragraph{New-PV-Only Storage Mandate vs.\ Optimal Sizing.}
-Under rule-based mandates, $E_j^{\mathrm{BESS}} = r_{\mathrm{mand}} (C_j^{\mathrm{PV}} - C_j^{\mathrm{exist}})$ with $r_{\mathrm{mand}} = 0.40$~MWh/MW$_{\mathrm{dc}}$ applied strictly to \emph{new} PV capacity (zero retroactive obligation on existing brownfield PV). Under optimal storage strategies, $0 \le E_j^{\mathrm{BESS}} \le 2.0\,C_j^{\mathrm{PV}}$. PV-coupled charging enforces $P_{t,j}^{\mathrm{ch}} \le P_{t,j}^{\mathrm{PV}}$, with $\eta = 0.95$, $\mathrm{SOC}_{t,j} \in [0.10, 0.90] E_j^{\mathrm{BESS}}$, and daily cyclic closure $\mathrm{SOC}_{24d,j} = 0.25\,E_j^{\mathrm{BESS}}$.
+\begin{lemma}[Radial Cutset Uniformity and Subtree Impedance Monotonicity]
+For every cutset root $k\in\mathcal{K}$:
+\begin{enumerate}
+  \item Every descendant $i\in\mathcal{T}_k$ satisfies $\mathcal{P}_i \cap \mathcal{P}_j = \mathcal{P}_k \cap \mathcal{P}_j$ for all $j\in\mathcal{G}$, and hence $R_{ij}=R_{kj}$ and $X_{ij}=X_{kj}$. Consequently, any active/reactive injection perturbation $(\Delta P_{t,j}, \Delta Q_{t,j})_{j\in\mathcal{G}}$ inside the exempt zone induces an identical squared-voltage shift across the entire subtree $\mathcal{T}_k$:
+  \begin{equation}
+  \Delta v_{t,i}^{\mathcal{G}} = 2\sum_{j\in\mathcal{G}}\!\left(R_{kj}\Delta P_{t,j} + X_{kj}\Delta Q_{t,j}\right) \equiv \Delta v_{t,k}^{\mathcal{G}}, \qquad \forall i\in\mathcal{T}_k.
+  \end{equation}
+  \item For any two buses $i,m\in\mathcal{T}_k$, the common path $\mathcal{P}_i\cap\mathcal{P}_m$ contains $\mathcal{P}_k$, so $R_{im} \ge R_{kk} > 0$ and $X_{im} \ge X_{kk} > 0$.
+\end{enumerate}
+\end{lemma}
 
-\paragraph{Nodal Balance, Sparse LinDistFlow, and 2-Step OLTC.}
-For $j \in \mathcal{A}$, $P_{t,j}^{\mathrm{in}} - P_{t,j}^{\mathrm{out}} = P_{t,j}^{\mathrm{L}} + P_{t,j}^{\mathrm{ch}} - P_{t,j}^{\mathrm{PV}} - P_{t,j}^{\mathrm{dis}}$ with $P_{t,j}^{\mathrm{out}} \le P_{t,j}^{\mathrm{PV}} + P_{t,j}^{\mathrm{dis}}$. Since $\pi_{t,j}^{\mathrm{sell}} < \pi_{t,j}^{\mathrm{buy}}$ at every hour, simultaneous import and export is strictly suboptimal at optimality ($P_{t,j}^{\mathrm{in}} P_{t,j}^{\mathrm{out}} = 0$). Defining net nodal injections $p_t \in \mathbb{R}^N$ and $q_t \in \mathbb{R}^N$, the sparse LinDistFlow equations read:
-\begin{align}
-M P_t^{\mathrm{br}} &= -p_t, \qquad M Q_t^{\mathrm{br}} = -q_t, \\
-M^\top v_t &= v_{0,t} e_{\mathrm{root}} - 2\big(r \odot P_t^{\mathrm{br}} + x \odot Q_t^{\mathrm{br}}\big), \\
-(U_{\min} + 0.002)^2 &\le v_{t,j} \le (U_{\max} - \Delta U_{\mathrm{buf}})^2, \qquad \forall j \in \mathcal{N},
-\end{align}
-where $e_{\mathrm{root}} \in \{0,1\}^N$ indicates direct children of slack bus $0$, and under the \texttt{OLTC-Opt} baseline $v_{0,t} \in [0.97^2, 1.03^2]$ takes two diurnal tap levels per day (daytime 08:00--16:00 vs.\ off-peak, $\le 2$ tap operations/day). Branch apparent power is bounded via strictly inscribed regular 8-gon inequalities at $0.98\,S_j^{\max}$, and substation reverse power obeys $\sum_{j \in \mathcal{N}} p_{t,j} \le 0.97\,\beta S_{\mathrm{sub}}^{\max}$ ($\beta = 0.80$).
+\begin{proof}
+Because $\mathcal{T}$ is a tree and $\mathcal{G}$ is root-connected, the path $\mathcal{P}_j$ of any $j\in\mathcal{G}$ consists exclusively of edges with both endpoints in $\{0\}\cup\mathcal{G}$. Conversely, for any $i\in\mathcal{T}_k$, the path $\mathcal{P}_i$ decomposes disjointly as $\mathcal{P}_i = \mathcal{P}_{p(k)} \cup \{(p(k),k)\} \cup \mathcal{P}_{k\to i}$, where $(p(k),k)$ and every edge in $\mathcal{P}_{k\to i}$ touch at least one vertex in $\mathcal{M}$. Hence $\mathcal{P}_i \cap \mathcal{P}_j = \mathcal{P}_{p(k)} \cap \mathcal{P}_j = \mathcal{P}_k \cap \mathcal{P}_j$, yielding $R_{ij}=R_{kj}$ and $X_{ij}=X_{kj}$. Part~(2) follows immediately because $\mathcal{P}_k \subseteq \mathcal{P}_i$ and $\mathcal{P}_k \subseteq \mathcal{P}_m$ imply $\mathcal{P}_k \subseteq \mathcal{P}_i \cap \mathcal{P}_m$, and $r_e, x_e > 0$ yields $R_{im}\ge R_{kk}$ and $X_{im}\ge X_{kk}$.
+\end{proof}
 
-\paragraph{Objective and Separate Stakeholder Accounting.}
-The QP minimizes total annualized incremental system cost (annualized new PV + BESS capex/O\&M + battery wear regularizer $0.02$~CNY/kWh + annual retail bill minus export revenue + linearized active loss cost at $0.55$~CNY/kWh). Following exact nonlinear AC power flow verification across all 120 hours, two separate 25-year DCF accounts ($r = 6\%$, PV degradation $0.5\%$/yr, Year-12 BESS replacement at $70\%$ capex) are reported relative to the existing brownfield counterfactual: (i) \emph{Incremental Investor NPV} and \emph{Incremental IRR} strictly on new PV+BESS capex, and (ii) \emph{DSO NPV} equal to 25-yr discounted active-loss savings minus per-site telemetry/DOE lifecycle cost ($c_{\mathrm{tel}} = 25$~kCNY/site capex $+ 2.5$~kCNY/site/yr O\&M) minus any line reconductoring capex.
+\subsection{Proposition~1: Constructive Primal-Projection Global Upper Bound}
+Let $\mathbf{x}^*\in\mathcal{F}_{\mathrm{all}}$ be the optimal solution of the unrestricted all-site convex planning QP with objective $J_{\mathrm{all}}^{\mathrm{QP}} = J^{\mathrm{QP}}(\mathbf{x}^*)$ (expressed in 25-year present value, excluding telemetry), and let $\mathcal{F}_{\mathrm{RSC}}\subseteq\mathcal{F}_{\mathrm{all}}$ be the feasible set under RSC exemption of $\mathcal{G}$ (zero BESS, unity power factor, and zero curtailment for all $j\in\mathcal{G}$). The exact QP operational regret is $\mathcal{R}^{\mathrm{QP}}(\mathcal{G}) = J^{\mathrm{QP}}(\mathbf{x}_{\mathrm{RSC}}^*) - J^{\mathrm{QP}}(\mathbf{x}^*) \ge 0$ (or equivalently $\Delta\mathrm{NPV}_{\mathrm{all}}^{\mathrm{QP}} - \Delta\mathrm{NPV}_{\mathrm{RSC}}^{\mathrm{QP}}$).
 
-\section*{S2. Reproducible Algorithms}
+\begin{proposition}[Primal-Projection Global Upper Bound]
+Given $\mathbf{x}^*\in\mathcal{F}_{\mathrm{all}}$ and a root-connected RSC partition $(\mathcal{G},\mathcal{M})$, construct $\tilde{\mathbf{x}}$ by:
+\begin{enumerate}
+  \item Setting $E_j=0$, $P_{t,j}^{\mathrm{ch}}=P_{t,j}^{\mathrm{dis}}=0$, $Q_{t,j}=0$, and $P_{t,j}^{\mathrm{PV}} = \min(a_t C_j^*, C_j^*/\rho_{\mathrm{dc}})$ for all $j\in\mathcal{G}$, inducing uniform subtree voltage shifts $\Delta v_{t,k}^{\mathcal{G}}$ on each $\mathcal{T}_k$ ($k\in\mathcal{K}$) by Lemma~1.
+  \item Within each subtree $\mathcal{T}_k$ and daytime hour $t$ where $\delta_{t,k} = \max_{i\in\mathcal{T}_k}(v_{t,i}^* + \Delta v_{t,k}^{\mathcal{G}}) - v_{\max}^{\mathrm{LDF}} > 0$, absorbing incremental reactive power $\Delta Q_{t,m} \le 0$ on managed sites $m\in\mathcal{T}_k\cap\mathcal{A}$ up to their inscribed-octagon headroom, followed if needed by active curtailment $\Delta P_{t,m} \le 0$, with sufficient total compensation
+  \begin{equation}
+  2 X_{kk} \sum_{m\in\mathcal{T}_k\cap\mathcal{A}} (-\Delta Q_{t,m}) + 2 R_{kk} \sum_{m\in\mathcal{T}_k\cap\mathcal{A}} (-\Delta P_{t,m}) \ge \delta_{t,k}.
+  \end{equation}
+  By Lemma~1(2), $X_{im}\ge X_{kk}$ and $R_{im}\ge R_{kk}$ guarantee $v_{t,i}(\tilde{\mathbf{x}})\le v_{\max}^{\mathrm{LDF}}$ for every $i\in\mathcal{T}_k$ simultaneously.
+  \item Whenever this closed-form point satisfies all thermal, substation-reverse, undervoltage, and 5\% annual curtailment constraints, $\tilde{\mathbf{x}}\in\mathcal{F}_{\mathrm{RSC}}$ directly; otherwise, holding Green capacities and unity-PF controls frozen at their exempt values and minimizing $J^{\mathrm{QP}}$ solely over managed variables in $\mathcal{M}$ yields a strictly feasible projection $\tilde{\mathbf{x}}\in\mathcal{F}_{\mathrm{RSC}}$.
+\end{enumerate}
+Because $\tilde{\mathbf{x}}\in\mathcal{F}_{\mathrm{RSC}}$ is feasible for the RSC planning QP, global optimality immediately certifies
+\begin{equation}
+0 \le \mathcal{R}^{\mathrm{QP}}(\mathcal{G}) \le \overline{\mathcal{R}}(\mathcal{G}) \triangleq J^{\mathrm{QP}}(\tilde{\mathbf{x}}) - J^{\mathrm{QP}}(\mathbf{x}^*).
+\end{equation}
+\end{proposition}
 
-\begin{table}[h!]
-\centering
-\small
-\begin{tabular}{@{}p{0.96\linewidth}@{}}
-\toprule
-\textbf{Algorithm S1:} Deterministic Radial-Tree Contiguity Repair for $k$-Means Comparator \\
-\midrule
-\textbf{Input:} Tree parent array $p(\cdot)$, standardized bus features $[R_{jj}, U_j^{\mathrm{base}}]$, cluster count $k$. \\
-1:\ Run deterministic quantile-seeded $k$-means on $[R_{jj}, U_j^{\mathrm{base}}]$ to obtain initial labels $\ell_j \in \{1,\dots,k\}$. \\
-2:\ \textbf{for} pass $= 1$ to $5$ \textbf{do} \\
-3:\ \quad $\text{changed} \leftarrow \text{false}$ \\
-4:\ \quad \textbf{for} each cluster $c \in \{1,\dots,k\}$ \textbf{do} \\
-5:\ \qquad Decompose induced subgraph $\mathcal{T}[\{j : \ell_j = c\}]$ into connected components $\{C_1,\dots,C_m\}$. \\
-6:\ \qquad \textbf{if} $m > 1$ \textbf{then} let $C^*$ be the largest component; for every $u \in \bigcup_{C_r \neq C^*} C_r$ with $p(u) \ge 0$, set $\ell_u \leftarrow \ell_{p(u)}$ and $\text{changed} \leftarrow \text{true}$. \\
-7:\ \quad \textbf{if} not $\text{changed}$ \textbf{then break} \\
-8:\ Grade each contiguous cluster $c$ by $\max_{j:\ell_j=c} U_j^{\mathrm{base}}$ against threshold $U_{\mathrm{Y}}$ (1.050~p.u.\ on 12.66~kV; 1.035~p.u.\ on 20~kV). \\
-\bottomrule
-\end{tabular}
-\end{table}
+\noindent\textit{Remark on naive first-order dual sensitivity:} Evaluating $\sum_{t,i\in\mathcal{M}} \lambda_{t,i}^* [\Delta v_{t,i}^{\mathcal{G}}]_+$ ignores both Green private cost changes (e.g., avoided Green BESS capex or lost Green arbitrage) and second-order quadratic loss curvature. Consequently, naive dual linearization fails to bound global regret from either side---underestimating regret by $135\times$ when Green sites would otherwise install BESS (Oberrhein-108 Retail at 1.30~CNY/Wh, $0.006$ vs.\ $0.831$~M~CNY) while overestimating realized regret on IEEE-69 Wholesale ($0.0063$ vs.\ $0.0039$~M~CNY). In contrast, Proposition~1 achieves 100\% closed-form feasibility on all 12 reference cases and zero violations across all 1,415 reference, ablation, and Monte Carlo evaluations.
 
-\begin{table}[h!]
-\centering
-\small
-\begin{tabular}{@{}p{0.96\linewidth}@{}}
-\toprule
-\textbf{Algorithm S2:} 8,760-Hour Continuous-SOC Operational Verification \\
-\midrule
-\textbf{Input:} Planned capacities $(C^{\mathrm{PV}}, E^{\mathrm{BESS}}, P^{\mathrm{BESS}})$, managed mask $\mathcal{M}$, calibrated 8,760-h profiles $(\gamma_h^{\mathrm{PV}}, P_h^{\mathrm{L}}, Q_h^{\mathrm{L}})$. \\
-1:\ Initialize $\mathrm{SOC}_0 = 0.25\,E^{\mathrm{BESS}}$. \\
-2:\ \textbf{for} $h = 0$ to $8759$ \textbf{do} \\
-3:\ \quad Compute AC-available PV $P_{h,j}^{\mathrm{AC}} = \min(\gamma_h^{\mathrm{PV}} C_j^{\mathrm{PV}},\, C_j^{\mathrm{PV}}/\rho_{\mathrm{DC/AC}})$. \\
-4:\ \quad Dispatch PV-coupled BESS TOU charging during midday hours (10:00--15:00) and load-following discharging during peak hours respecting continuous live $\mathrm{SOC} \in [0.10, 0.90] E^{\mathrm{BESS}}$. \\
-5:\ Evaluate batched exact nonlinear AC power flow across all 8,760 hours. \\
-6:\ \textbf{for} each hour $h$ where $\max_j U_{h,j} > U_{\max} - 0.002$ \textbf{do} \\
-7:\ \quad Apply sensitivity-weighted reactive absorption on $\mathcal{M}$ (within $0.44\,S^{\mathrm{inv}}$ and apparent power circle), followed by minimal sensitivity-weighted DOE active curtailment on $\mathcal{M}$ until exact AC-PF satisfies $U_{h,j} \le U_{\max} - 0.002$. \\
-8:\ Re-run final exact nonlinear AC power flow across all 8,760 hours and report worst voltage, violation hours, curtailment, equivalent full cycles (EFC/yr), and Year-1 revenue gap vs.\ 5-day planning. \\
-\bottomrule
-\end{tabular}
-\end{table}
+\subsection{Optional Diagnostic Reactive-Deficit Sub-Tier ($U_i^{\mathrm{prosp,VV}}$)}
+While the operational RSC eligibility rule in Algorithm~1 is strictly binary (Exempt $\mathcal{G}$ vs.\ Managed $\mathcal{M}$), planners wishing to distinguish control-sufficient managed buses from storage-critical managed buses can compute a single additional nonlinear AC-PF pass with all pending inverters absorbing maximum rated reactive power $Q_j = -0.44\,S_j^{\mathrm{inv}}$ at peak solar hour $t^*$:
+\begin{equation}
+U_i^{\mathrm{prosp,VV}} = \mathrm{ACPF}_i\!\left(P_{t^*}^{\mathrm{prosp}}, Q_{t^*}^{\mathrm{load}} - 0.44\,S^{\mathrm{inv}}\right).
+\end{equation}
+Managed buses with $U_i^{\mathrm{prosp,VV}} \le U_{\max} - \Delta U_m$ are reactive-control-sufficient (Tier~2a), whereas buses with $U_i^{\mathrm{prosp,VV}} > U_{\max} - \Delta U_m$ require active DOE curtailment or BESS peak shaving (Tier~2b). Values of $U_i^{\mathrm{prosp,VV}}$ for all 51 applicant sites are reported in Table~\ref{tab:s1_bus_cap}.
 
-\section*{S3. Tariff Schedules and 8,760-Hour Calibration}
+\section{Feeder Inventories, Network Assumptions, and Oberrhein Provenance}
+\label{sec:s2_feeders}
 
-\paragraph{Tariff Schedules.}
-The primary uniform TOU retail tariff uses eastern/central China C\&I post-2025 duck-curve bands: 0.38~CNY/kWh night valley (23:00--06:00), 0.58~CNY/kWh midday PV-softened flat (11:00--14:00), 0.68~CNY/kWh shoulder flat (07:00, 15:00--16:00, 22:00), 0.90~CNY/kWh morning peak (08:00--10:00), and 1.02~CNY/kWh evening peak (17:00--21:00), with 0.25~CNY/kWh midday surplus export (10:00--15:00; 0.30~CNY/kWh shoulder). For the zone-differentiated retail sensitivity, midstream commercial buses add $+0.03$~CNY/kWh (capped at 1.05~CNY/kWh) while downstream rural buses use 0.40/0.58/0.88~CNY/kWh. For the wholesale-only resource valuation sensitivity (zero retail bill transfer), feeder-level marginal system generation cost is 0.30~CNY/kWh night valley, 0.25~CNY/kWh midday solar depression, 0.42~CNY/kWh flat, and 0.68~CNY/kWh peak.
+\subsection{Conductor Impedances, Lengths, and Reconductoring Unit Costs}
+\begin{itemize}
+  \item \textbf{IEEE-33 and IEEE-69 (12.66~kV):} Standard Baran--Wu branch impedances \cite{baran1989network,baran1989capacitor}. Branch lengths for reconductoring cost accounting are mapped from branch resistance using standard Chinese overhead ACSR conductor parameters: main trunk ($r < 0.25~\Omega$, LGJ-150 at $0.21~\Omega$/km), mid-feeder ($0.25\le r < 0.50~\Omega$, LGJ-95 at $0.33~\Omega$/km), and rural laterals ($r \ge 0.50~\Omega$, LGJ-50 at $0.63~\Omega$/km), yielding total feeder lengths of 51.6~km (IEEE-33) and 55.0~km (IEEE-69). Conductor reconductoring capex is 450~kCNY/km (12.66~kV) and 650~kCNY/km (20~kV), reducing upgraded branch $r_e, x_e$ by 50\% and doubling thermal ampacity $\bar{S}_e$.
+  \item \textbf{Oberrhein-108 (20~kV):} Extracted as Substation~319's largest radially operated connected component (108 buses, 107 lines, 63.8~km) from the generic synthetic German MV benchmark \texttt{mv\_oberrhein} bundled in pandapower \cite{thurner2018pandapower}. All 107 line lengths, impedances, conductor ampacities, 86 loads (21.96~MW active peak), and 93 existing brownfield DERs (12.17~MW) are preserved unmodified from \texttt{mv\_oberrhein}. To create a prospective interconnection queue stressing both voltage and thermal boundaries, 24 pending PV applications totaling 19.97~MW$_{\mathrm{dc}}$ are added across representative trunk and lateral buses (exact bus IDs and capacities listed in Table~\ref{tab:s1_bus_cap}).
+  \item \textbf{Diurnal 2-Step OLTC Specification:} Substation tap voltage is allowed to choose one daytime setpoint ($08{:}00$--$16{:}00$) and one off-peak setpoint ($17{:}00$--$07{:}00$) per representative day within $[0.97, 1.03]$~p.u., avoiding excessive mechanical tap wear while decoupling midday PV rise from evening peak voltage drop.
+\end{itemize}
 
-\paragraph{8,760-Hour Weather and Load Generator.}
-Daily sky regimes evolve as a 3-state Markov chain (Clear, Partly Cloudy, Overcast) with transition probabilities $(0.58,0.30,0.12)$, $(0.28,0.44,0.28)$, $(0.16,0.34,0.50)$ modulated by seasonal solar geometry at $31^\circ\text{N}$ and intra-day AR(1) cloud transients ($\rho=0.70$), scaled so annual PV equivalent full-load hours match the 5-day planning benchmark ($1{,}334$~h/yr). Load profiles combine dual summer/winter seasonality, weekday/weekend commercial-industrial reductions, mild-holiday light-load clear-sky days, and 3\% hourly noise.
+\input{../tables/tabS1_bus_capacities.tex}
 
-\section*{S4. Nonlinear AC Power Flow Verification Notes}
+\section{Monte Carlo Scenario Generator, Ablation, Exact Oracle, and Reconfiguration Tables}
+\label{sec:s3_mc_ablation}
 
-All dispatch schedules and stochastic trajectories are verified using exact vectorized backward--forward sweep nonlinear AC power flow on the radial tree (convergence tolerance $10^{-8}$~p.u.), independently cross-checked against \texttt{pandapower} Newton--Raphson across all three feeders: maximum voltage discrepancy is $3.10 \times 10^{-10}$~p.u.\ on IEEE-33, $2.56 \times 10^{-10}$~p.u.\ on IEEE-69, and $5.87 \times 10^{-12}$~p.u.\ on Oberrhein-108 (maximum branch loading discrepancy $\le 1.53 \times 10^{-7}\%$). Complete per-bus hosted capacities and BESS allocations across all three feeders are published in \texttt{results/bus\_capacities.csv} in the companion open-source repository.
+\subsection{Randomized Brownfield and Pending-Queue Generator Specification}
+For each feeder $f\in\{0\text{ (IEEE-33)},\,1\text{ (IEEE-69)},\,2\text{ (Oberrhein-108)}\}$ and draw $d\in\{0,\dots,N_{\mathrm{MC}}-1\}$, deterministic NumPy generator \texttt{PCG64} is seeded with $s = 70000 + 1000f + d$:
+\begin{enumerate}
+  \item \textbf{Brownfield PV perturbation:} Existing bus PV capacities are scaled by a feeder-wide factor $g\sim\mathrm{Uniform}(0.65, 1.35)$ multiplied by independent bus-level lognormal noise $\exp(\mathcal{N}(0, 0.25^2))$ clipped to $[0.40, 2.20]$, with aggregate existing PV capped at $1.45\times$ nominal to preserve base-case AC feasibility.
+  \item \textbf{Spatial deployment regimes:} Draws rotate equally across three spatial queueing regimes ($d\bmod 3$): (i)~uniform random bus selection, (ii)~trunk-biased selection ($w_j \propto 0.30 + 1.40(1-\tilde{R}_{jj})$), and (iii)~tail/lateral-biased selection ($w_j \propto 0.25 + 1.50\tilde{R}_{jj}$), where $\tilde{R}_{jj}\in[0,1]$ is normalized self-resistance.
+  \item \textbf{Pending applicant count and scale:} Applicant counts are drawn from $\mathrm{UniformInt}[10,18]$ (IEEE-33), $[12,22]$ (IEEE-69), and $[18,32]$ (Oberrhein-108), with per-site pending draws from $\mathrm{Uniform}[0.14,0.56]$~MW (IEEE-33), $[0.12,0.48]$~MW (IEEE-69), and $[0.35,1.45]$~MW (Oberrhein-108), smoothly scaled so aggregate feeder pending demand spans $[0.65\times, 1.65\times]$ of the reference queue.
+\end{enumerate}
+
+\input{../tables/tabS2_ablation.tex}
+\input{../tables/tabS3_oracle.tex}
+\input{../tables/tabS4_reconfig.tex}
+\input{../tables/tabS6_mc_retail.tex}
+
+\section{MV DER Telemetry Cost Basis and Complete Three-Tier Break-Even Thresholds}
+\label{sec:s4_telemetry}
+Per-site telemetry cost is anchored to utility-reported MV DER interconnection benchmarks in the NREL Distribution Grid Integration Unit Cost Database \cite{nrel_dgicdb} and DER interconnection cost reviews \cite{horowitz2019nrel}: baseline capital cost $c_{\mathrm{tel}}=25$~kCNY/site ($\approx$ USD~3,500 covering a cellular/fiber RTU or IEEE~2030.5/IEC~60870-5-104 DER gateway, current/voltage transducers, cybersecurity enrollment, and SCADA point commissioning) plus $2.5$~kCNY/site-yr (10\%/yr) ongoing cellular data, certificate renewal, and DMS maintenance, yielding a 25-year present value of $25 + 2.5 \times 12.7834 = 56.96$~kCNY/site at $r=6\%$. Because actual utility costs vary from roughly 10~kCNY/site (lightweight cellular gateway) to $>100$~kCNY/site (dedicated recloser/fiber RTU), Table~\ref{tab:s5_telemetry} reports break-even thresholds $c_{\mathrm{tel}}^*$ across all three eligibility tiers.
+
+\input{../tables/tabS5_telemetry.tex}
+
+\section{Historical ERA5 Meteorological Reanalysis Dataset (2019--2023)}
+\label{sec:s5_era5}
+All full-year chronological validations use five complete historical years (1~January~2019 through 31~December~2023; 43,824 hourly intervals per location, including leap year 2020) of ECMWF ERA5 hourly reanalysis surface downward shortwave radiation $G_h$ (W/m$^2$) and 2-m ambient temperature $T_h$ ($^\circ$C) \cite{hersbach2020era5}:
+\begin{itemize}
+  \item \textbf{Nanjing, Jiangsu, China ($32.06^\circ\mathrm{N}, 118.80^\circ\mathrm{E}$)} for IEEE-33 and IEEE-69: annual equivalent full-load hours (EFLH) are 1,331.5 (2019), 1,270.5 (2020), 1,347.8 (2021), 1,383.7 (2022), and 1,359.2~h/yr (2023).
+  \item \textbf{Karlsruhe/Oberrhein, Germany ($49.01^\circ\mathrm{N}, 8.40^\circ\mathrm{E}$)} for Oberrhein-108: annual EFLH are 1,191.7 (2019), 1,197.6 (2020), 1,171.2 (2021), 1,265.9 (2022), and 1,193.7~h/yr (2023).
+\end{itemize}
+Hourly normalized DC PV capacity factor is computed via standard thermal derating with module NOCT $=45^\circ$C, temperature coefficient $\gamma_T=-0.004/^\circ$C, and balance-of-system derate $\eta_{\mathrm{sys}}=0.84$:
+\begin{equation}
+T_{\mathrm{cell},h} = T_h + \frac{45-20}{800} G_h, \qquad
+a_h^{\mathrm{ERA5}} = \mathrm{clip}\!\left(\eta_{\mathrm{sys}} \frac{G_h}{1000}\bigl[1 + \gamma_T(T_{\mathrm{cell},h}-25)\bigr],\, 0,\, 1\right).
+\end{equation}
+The complete 87,648-row CSV dataset is archived verbatim in the public repository at \path{results/era5_weather_2019_2023.csv}.
+
+\bibliographystyle{elsarticle-num}
+\bibliography{references}
 
 \end{document}

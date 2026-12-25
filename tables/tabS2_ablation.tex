@@ -1,0 +1,35 @@
+\begin{table}[!htbp]
+\centering
+\caption{RSC parameter sensitivity and coupling-peeling ablation across $\Delta U_m \in \{5, 10, 15\}$~mV and $\Delta U_c^{\max} \in \{2, 4, 6, 8, \infty\}$~mV (Wholesale-Only, 1.30~CNY/Wh).}
+\label{tab:s2_ablation}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+Feeder & $\Delta U_m$ (mV) & $\Delta U_c^{\max}$ (mV) & Exempt Sites $|\mathcal{G}\cap\mathcal{A}|$ & Peeled Buses & Max Coup.\ (mV) & Regret (M) & NetGain vs.\ All (M) \\
+\midrule
+IEEE-33 & 10 & 2 & 2 & 2 & 1.81 & 0.0120 & +0.1020 \\
+IEEE-33 & 10 & 4 & 2 & 2 & 1.81 & 0.0120 & +0.1020 \\
+IEEE-33 & 10 & 6 & 4 & 0 & 4.20 & 0.0763 & +0.1515 \\
+IEEE-33 & 10 & 8 & 4 & 0 & 4.20 & 0.0763 & +0.1515 \\
+IEEE-33 & 10 & inf (NoPeel) & 4 & 0 & 4.20 & 0.0763 & +0.1515 \\
+IEEE-33 & 5 & 4 & 2 & 2 & 1.81 & 0.0120 & +0.1020 \\
+IEEE-33 & 15 & 4 & 2 & 2 & 1.81 & 0.0120 & +0.1020 \\
+\midrule
+IEEE-69 & 10 & 2 & 2 & 7 & 0.99 & 0.0039 & +0.1100 \\
+IEEE-69 & 10 & 4 & 2 & 7 & 0.99 & 0.0039 & +0.1100 \\
+IEEE-69 & 10 & 6 & 5 & 0 & 4.35 & 0.0314 & +0.2534 \\
+IEEE-69 & 10 & 8 & 5 & 0 & 4.35 & 0.0314 & +0.2534 \\
+IEEE-69 & 10 & inf (NoPeel) & 5 & 0 & 4.35 & 0.0314 & +0.2534 \\
+IEEE-69 & 5 & 4 & 2 & 7 & 0.99 & 0.0039 & +0.1100 \\
+IEEE-69 & 15 & 4 & 4 & 0 & 1.00 & 0.0190 & +0.2088 \\
+\midrule
+Oberrhein-108 & 10 & 2 & 10 & 0 & 1.61 & 0.1785 & +0.3911 \\
+Oberrhein-108 & 10 & 4 & 10 & 0 & 1.61 & 0.1785 & +0.3911 \\
+Oberrhein-108 & 10 & 6 & 10 & 0 & 1.61 & 0.1785 & +0.3911 \\
+Oberrhein-108 & 10 & 8 & 10 & 0 & 1.61 & 0.1785 & +0.3911 \\
+Oberrhein-108 & 10 & inf (NoPeel) & 10 & 0 & 1.61 & 0.1785 & +0.3911 \\
+Oberrhein-108 & 5 & 4 & 10 & 0 & 1.61 & 0.1785 & +0.3911 \\
+Oberrhein-108 & 15 & 4 & 9 & 0 & 0.45 & 0.1780 & +0.3347 \\
+\bottomrule
+\end{tabular}}
+\end{table}

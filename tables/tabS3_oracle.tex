@@ -1,0 +1,33 @@
+\begin{table}[!htbp]
+\centering
+\caption{Exact exhaustive 174-state contiguous Oracle benchmark on IEEE-33 (Wholesale-Only and Uniform Retail TOU, 1.30~CNY/Wh).}
+\label{tab:s3_oracle}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccc}
+\toprule
+Tariff & Method & Exempt Sites & Contig.? & Comb.\ $\Delta$NPV (M) & Gap to Oracle (M) & Rank / 174 & NetGain vs.\ All (M) \\
+\midrule
+Wholesale & Exact-Oracle (174 states) & 5 & Yes & 4.9529 & 0.0000 & 1 & +0.2175 \\
+ & RSC-4mV & 2 & Yes & 4.8374 & 0.1155 & 34 & +0.1020 \\
+ & RSC-8mV & 4 & Yes & 4.8869 & 0.0660 & 14 & +0.1515 \\
+ & RSC-NoPeel & 4 & Yes & 4.8869 & 0.0660 & 14 & +0.1515 \\
+ & Uprosp-Thresh & 4 & Yes & 4.8869 & 0.0660 & 14 & +0.1515 \\
+ & kMeans-Uprosp & 0 & Yes & 4.7354 & 0.2175 & 71 & +0.0000 \\
+ & Modularity-Uprosp & 4 & Yes & 4.8869 & 0.0660 & 14 & +0.1515 \\
+ & Spectral-Uprosp & 4 & Yes & 4.8869 & 0.0660 & 14 & +0.1515 \\
+ & Ubase-Blind & 9 & Yes & 4.6812 & 0.2716 & 86 & -0.0542 \\
+ & Opt-All (No Exemption) & 0 & Yes & 4.7354 & 0.2175 & 71 & +0.0000 \\
+\midrule
+Uniform Retail & Exact-Oracle (174 states) & 5 & Yes & 9.6893 & 0.0000 & 1 & +0.1443 \\
+ & RSC-4mV & 2 & Yes & 9.6097 & 0.0796 & 19 & +0.0647 \\
+ & RSC-8mV & 4 & Yes & 9.6564 & 0.0329 & 5 & +0.1113 \\
+ & RSC-NoPeel & 4 & Yes & 9.6564 & 0.0329 & 5 & +0.1113 \\
+ & Uprosp-Thresh & 4 & Yes & 9.6564 & 0.0329 & 5 & +0.1113 \\
+ & kMeans-Uprosp & 0 & Yes & 9.5450 & 0.1443 & 44 & +0.0000 \\
+ & Modularity-Uprosp & 4 & Yes & 9.6564 & 0.0329 & 5 & +0.1113 \\
+ & Spectral-Uprosp & 4 & Yes & 9.6564 & 0.0329 & 5 & +0.1113 \\
+ & Ubase-Blind & 9 & Yes & 9.1902 & 0.4991 & 121 & -0.3549 \\
+ & Opt-All (No Exemption) & 0 & Yes & 9.5450 & 0.1443 & 44 & +0.0000 \\
+\bottomrule
+\end{tabular}}
+\end{table}

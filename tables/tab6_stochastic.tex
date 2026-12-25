@@ -1,0 +1,42 @@
+\begin{table*}[!t]
+\centering
+\caption{Stochastic operational risk audit ($N=1{,}000$ AR(1) trajectories, exact Rockafellar--Uryasev $\mathrm{CVaR}_{95}$ over the worst 50 trajectories, IEEE-33 Opt-Zonal).}
+\label{tab:stochastic}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{llcccccc}
+\toprule
+Plan Regime & Control Mode / Stress Case & VVP (\%) [95\% CI] & $\mathrm{CVaR}_{95}$ (mV) & Max $U$ (p.u.) & Min $U$ (p.u.) & Curt.\ (\%) & Mean $Q$ (Mvarh) \\
+\midrule
+Retail (3.17 MWh) & Open-Loop (Day-Ahead) & 44.4 [41.3, 47.5] & 13.10 & 1.0955 & 0.9661 & 0.91 & 4.11 \\
+ & Local IEEE 1547 VV (1.040-1.060) & 0.0 [0.0, 0.4] & 0.00 & 1.0675 & 0.9653 & 0.69 & 4.10 \\
+ & Local IEEE 1547 VV+VW (1.060-1.070) & 0.0 [0.0, 0.4] & 0.00 & 1.0620 & 0.9653 & 0.74 & 4.08 \\
+ & Fcst-DOE (margin=0 mV, DOE$\le$15\%) & 25.8 [23.1, 28.6] & 6.32 & 1.0809 & 0.9661 & 0.88 & 4.14 \\
+ & Fcst-DOE (margin=6 mV, DOE$\le$15\%) & 5.4 [4.1, 7.0] & 2.23 & 1.0792 & 0.9661 & 1.08 & 4.45 \\
+ & Fcst-DOE (margin=9 mV, DOE$\le$15\%) & 1.4 [0.8, 2.3] & 0.54 & 1.0751 & 0.9661 & 1.33 & 4.70 \\
+ & Fcst-DOE (margin=12 mV, DOE$\le$15\%) & 0.1 [0.0, 0.6] & 0.06 & 1.0731 & 0.9661 & 1.63 & 4.97 \\
+ & Fcst-DOE (margin=16 mV, DOE$\le$15\%) & 0.0 [0.0, 0.4] & 0.00 & 1.0681 & 0.9661 & 2.07 & 5.35 \\
+ & \textbf{Hybrid Fcst-DOE (9 mV) + Local VV+VW} & 0.0 [0.0, 0.4] & 0.00 & 1.0630 & 0.9661 & 1.33 & 4.74 \\
+ & Sunrise SOC0 = 10\% & 1.4 [0.8, 2.3] & 0.54 & 1.0751 & 0.9661 & 1.33 & 4.70 \\
+ & Sunrise SOC0 = 25\% & 1.4 [0.8, 2.3] & 0.58 & 1.0751 & 0.9661 & 1.58 & 4.83 \\
+ & Sunrise SOC0 = 50\% & 1.4 [0.8, 2.3] & 0.59 & 1.0751 & 0.9661 & 2.09 & 5.12 \\
+ & Sunrise SOC0 = 70\% & 1.4 [0.8, 2.3] & 0.59 & 1.0751 & 0.9661 & 2.54 & 5.37 \\
+ & Heavy-Tail $t(4)$ (margin=9 mV) & 3.0 [2.0, 4.3] & 2.39 & 1.0947 & 0.9592 & 1.33 & 4.72 \\
+ & Heavy-Tail $t(4)$ (margin=16 mV) & 0.2 [0.0, 0.7] & 0.29 & 1.0825 & 0.9592 & 2.11 & 5.37 \\
+ & Heavy-Tail $t(4)$ (margin=20 mV) & 0.1 [0.0, 0.6] & 0.19 & 1.0797 & 0.9592 & 2.59 & 5.79 \\
+ & \textbf{Heavy-Tail $t(4)$ Hybrid DOE + Local VV+VW} & 0.0 [0.0, 0.4] & 0.00 & 1.0633 & 0.9592 & 1.33 & 4.76 \\
+ & Neg. PV-Load Corr ($\rho=$-0.30, 9 mV) & 1.7 [1.0, 2.7] & 0.73 & 1.0761 & 0.9678 & 1.35 & 4.72 \\
+\midrule
+Wholesale (0.19 MWh) & Open-Loop (Day-Ahead) & 99.4 [98.7, 99.8] & 16.09 & 1.0969 & 0.9520 & 1.54 & 8.06 \\
+ & Fcst-DOE (margin=9 mV, DOE$\le$15\%) & 67.4 [64.4, 70.3] & 4.30 & 1.0780 & 0.9520 & 4.28 & 8.99 \\
+ & \textbf{Hybrid Fcst-DOE (9 mV) + Local VV+VW} & 0.0 [0.0, 0.4] & 0.00 & 1.0675 & 0.9520 & 4.82 & 9.01 \\
+ & Heavy-Tail $t(4)$ (margin=9 mV) & 70.2 [67.3, 73.0] & 6.26 & 1.0986 & 0.9448 & 4.30 & 9.00 \\
+ & \textbf{Heavy-Tail $t(4)$ Hybrid DOE + Local VV+VW} & 0.0 [0.0, 0.4] & 0.00 & 1.0671 & 0.9448 & 4.85 & 9.02 \\
+\bottomrule
+\end{tabular}
+\begin{minipage}{\textwidth}
+\vspace{2pt}\footnotesize
+\textit{Notes:} $\mathrm{CVaR}_{95}$ is the exact Rockafellar--Uryasev mean overvoltage exceedance $\max(U_{\max}-1.07,0)$ across the worst $\lceil 0.05N\rceil=50$ trajectories \cite{rockafellar2000cvar}. Without BESS headroom (Wholesale plan), standalone 1-h-ahead forecast DOE suffers high residual VVP under $\sigma_{\mathrm{PV}}=12\%$ errors, whereas pairing forecast DOE with a mandatory IEEE~1547-2018 local VV+VW backstop (\textbf{Hybrid}) eliminates violations even under heavy-tailed Student-$t(\nu=4)$ stress. All 1,000 trajectories remain strictly above $U_{\min}=0.9300$~p.u.\ across every mode.
+\end{minipage}
+\end{table*}

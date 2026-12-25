@@ -1,0 +1,56 @@
+\begin{table*}[!t]
+\centering
+\caption{Comparison of three-tier interconnection alternatives at reference setpoint $U_0=1.02$~p.u.\ (BESS capex 1.30~CNY/Wh) under co-primary Wholesale-Only (W) and Uniform Retail TOU (R) valuations.}
+\label{tab:baselines}
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular}{llccccccc}
+\toprule
+Feeder & Strategy & Tier & PV$_{\mathrm{W}}$ / PV$_{\mathrm{R}}$ (MW) & BESS$_{\mathrm{W}}$ / BESS$_{\mathrm{R}}$ (MWh) & Ctrl Sites & Comb.\ $\Delta$NPV$_{\mathrm{W}}$ (M) & Comb.\ $\Delta$NPV$_{\mathrm{R}}$ (M) & AC $U_{\max}$ (p.u.) \\
+\midrule
+IEEE-33 & Rigid & T0: Exempt & 1.69 / 1.59 & 0.00 / 0.00 & 0 & 2.67 & 6.73 & 1.0643 \\
+ & Reconductoring-MinCost & HW: Grid & 1.69 / 1.59 & 0.00 / 0.00 & 0 & 2.67 & 6.73 & 1.0643 \\
+ & OLTC-2step & T0: Sub.\ OLTC & 3.51 / 3.47 & 0.00 / 0.00 & 0 & 4.78 & 8.99 & 1.0606 \\
+ & Fixed-PF95 & T1: Local & 3.11 / 3.10 & 0.00 / 0.00 & 0 & 3.45 & 7.88 & 1.0619 \\
+ & VoltWatt-Only & T1: Local & 2.99 / 2.83 & 0.00 / 0.00 & 0 & 4.08 & 8.61 & 1.0644 \\
+ & \textbf{Local-VV} & T1: Local & 3.15 / 3.15 & 0.00 / 0.00 & 0 & \textbf{4.17} & \textbf{8.23} & 1.0661 \\
+ & \textbf{Local-VV+VW} & T1: Local & 3.58 / 3.58 & 0.00 / 0.00 & 0 & \textbf{4.51} & \textbf{8.65} & 1.0610 \\
+ & OLTC+Local-VV & T1: OLTC+Loc. & 4.02 / 4.02 & 0.00 / 0.00 & 0 & 4.77 & 8.52 & 1.0660 \\
+ & Zonal-Ctrl & T2: Zonal & 4.13 / 3.37 & 0.00 / 0.00 & 11 & 4.84 & 8.97 & 1.0644 \\
+ & \textbf{Opt-Zonal} & T2: Zonal+BESS & 4.17 / 3.58 & 0.19 / 3.17 & 11 & \textbf{4.84} & \textbf{9.61} & 1.0644 \\
+ & \textbf{OLTC+RSC-Zonal} & T2: Stacked & 4.35 / 3.97 & 0.12 / 3.11 & 11 & \textbf{5.25} & \textbf{9.72} & 1.0596 \\
+ & Opt-All & T2: All-Site & 4.18 / 3.58 & 0.19 / 3.69 & 13 & 4.74 & 9.55 & 1.0644 \\
+\midrule
+IEEE-69 & Rigid & T0: Exempt & 1.86 / 1.59 & 0.00 / 0.00 & 0 & 2.61 & 5.75 & 1.0649 \\
+ & Reconductoring-MinCost & HW: Grid & 1.86 / 1.59 & 0.00 / 0.00 & 0 & 2.61 & 5.75 & 1.0649 \\
+ & OLTC-2step & T0: Sub.\ OLTC & 3.47 / 3.47 & 0.00 / 0.00 & 0 & 4.23 & 6.82 & 1.0550 \\
+ & Fixed-PF95 & T1: Local & 2.67 / 2.63 & 0.00 / 0.00 & 0 & 2.84 & 6.02 & 1.0640 \\
+ & VoltWatt-Only & T1: Local & 3.29 / 2.70 & 0.00 / 0.00 & 0 & 3.51 & 6.46 & 1.0649 \\
+ & \textbf{Local-VV} & T1: Local & 3.20 / 3.20 & 0.00 / 0.00 & 0 & \textbf{3.63} & \textbf{6.13} & 1.0661 \\
+ & \textbf{Local-VV+VW} & T1: Local & 3.50 / 3.50 & 0.00 / 0.00 & 0 & \textbf{3.74} & \textbf{6.26} & 1.0634 \\
+ & OLTC+Local-VV & T1: OLTC+Loc. & 3.65 / 3.65 & 0.00 / 0.00 & 0 & 4.31 & 6.73 & 1.0520 \\
+ & Zonal-Ctrl & T2: Zonal & 3.65 / 2.81 & 0.00 / 0.00 & 12 & 3.64 & 6.37 & 1.0650 \\
+ & \textbf{Opt-Zonal} & T2: Zonal+BESS & 3.65 / 3.14 & 0.09 / 2.91 & 12 & \textbf{3.64} & \textbf{7.02} & 1.0650 \\
+ & \textbf{OLTC+RSC-Zonal} & T2: Stacked & 3.65 / 3.65 & 0.10 / 2.79 & 12 & \textbf{4.10} & \textbf{7.14} & 1.0551 \\
+ & Opt-All & T2: All-Site & 3.65 / 3.15 & 0.09 / 3.08 & 14 & 3.53 & 6.91 & 1.0650 \\
+\midrule
+Oberrhein-108 & Rigid & T0: Exempt & 16.89 / 15.11 & 0.00 / 0.00 & 0 & 26.61 & 69.55 & 1.0467 \\
+ & Reconductoring-MinCost & HW: Grid & 16.89 / 15.11 & 0.00 / 0.00 & 0 & 26.61 & 69.55 & 1.0467 \\
+ & OLTC-2step & T0: Sub.\ OLTC & 19.97 / 19.97 & 0.00 / 0.00 & 0 & 30.34 & 72.62 & 1.0359 \\
+ & Fixed-PF95 & T1: Local & 19.97 / 19.97 & 0.00 / 0.00 & 0 & 29.09 & 71.32 & 1.0402 \\
+ & VoltWatt-Only & T1: Local & 19.38 / 18.68 & 0.00 / 0.00 & 0 & 28.37 & 70.90 & 1.0468 \\
+ & \textbf{Local-VV} & T1: Local & 19.97 / 19.97 & 0.00 / 0.00 & 0 & \textbf{30.06} & \textbf{72.30} & 1.0427 \\
+ & \textbf{Local-VV+VW} & T1: Local & 19.97 / 19.97 & 0.00 / 0.00 & 0 & \textbf{30.06} & \textbf{72.30} & 1.0427 \\
+ & OLTC+Local-VV & T1: OLTC+Loc. & 19.97 / 19.97 & 0.00 / 0.00 & 0 & 30.11 & 72.39 & 1.0312 \\
+ & Zonal-Ctrl & T2: Zonal & 19.97 / 19.97 & 0.00 / 0.00 & 14 & 29.48 & 71.74 & 1.0467 \\
+ & \textbf{Opt-Zonal} & T2: Zonal+BESS & 19.97 / 19.97 & 0.00 / 7.08 & 14 & \textbf{29.48} & \textbf{73.00} & 1.0467 \\
+ & \textbf{OLTC+RSC-Zonal} & T2: Stacked & 19.97 / 19.97 & 0.00 / 6.74 & 14 & \textbf{29.63} & \textbf{73.03} & 1.0353 \\
+ & Opt-All & T2: All-Site & 19.97 / 19.97 & 0.00 / 9.73 & 24 & 29.09 & 73.02 & 1.0467 \\
+\bottomrule
+\end{tabular}
+\begin{minipage}{\textwidth}
+\vspace{2pt}\footnotesize
+\textit{Notes:} All strategies obey identical deterministic planning voltage reserves (4~mV on 12.66~kV; 2.5~mV on 20~kV) and exact nonlinear AC-PF verification ($\le 0.1$~mV tolerance). Relaxing Local-VV to a 0.5~mV reserve (no uncertainty margin) raises Wholesale Combined $\Delta$NPV to 4.34~M (IEEE-33), 3.85~M (IEEE-69), and 30.06~M (Oberrhein-108). Substation reverse-power cap ($0.80\times 6.3=5.04$~MVA) binds on both IEEE-33 and IEEE-69 under OLTC-2step ($\approx 3.47$--$3.51$~MW new PV). Under $U_0=1.01$~p.u.\ on IEEE-33, unassisted Rigid and Fixed-PF95 are evening-undervoltage infeasible ($<0.9300$~p.u.), whereas Opt-Zonal remains strictly feasible ($U_{\min}=0.9337$~p.u.). Reconductoring-MinCost evaluates targeted top-$k$ bottleneck segment upgrades ($k\in\{0,\dots,12\}$; 450--650~kCNY/km): selected upgrades are IEEE-33: 0 seg (0.0~km), IEEE-69: 0 seg (0.0~km), Oberrhein-108: 0 seg (0.0~km).
+\end{minipage}
+\end{table*}
